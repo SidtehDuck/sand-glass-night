@@ -95,6 +95,9 @@ html, body { font-family: Instrument Sans, "gg sans", sans-serif; }
 [class*="characterBackground"] > :is(svg, img, canvas, div[class*="artwork"]), [class*="authBox"] ~ canvas { display: none !important; }
 [class*="authBox"] { background: linear-gradient(#1c2b2a, #131f1f) !important; border: 1px solid rgba(168, 220, 212, .20) !important; border-radius: 20px !important; box-shadow: 0 18px 50px rgba(0, 0, 0, .4) !important; }
 button[class*="primary_"][class*="hasText_"], button[class*="colorBrand_"][class*="lookFilled_"] { background: linear-gradient(160deg, #5fbdb0, #43aebb 45%, #3e7aa0) !important; border-radius: 11px !important; }
+/* voice panel: camera, screen, activities and soundboard are quiet pebbles, not teal pills */
+[class*="panels_"] button[class][class*="lookFilled_"], [class*="panels_"] button[class][class*="primary_"], [class*="panels_"] [class*="actionButtons_"] button[class] { background: rgba(191, 238, 230, .08) !important; box-shadow: inset 0 1px 0 rgba(191, 238, 230, .10) !important; border-radius: 10px !important; color: #c3dad5 !important; }
+[class*="panels_"] button[class][class*="lookFilled_"]:hover, [class*="panels_"] button[class][class*="primary_"]:hover, [class*="panels_"] [class*="actionButtons_"] button[class]:hover { background: rgba(191, 238, 230, .15) !important; }
 ::-webkit-scrollbar { width: 6px !important; background: transparent !important; }
 ::-webkit-scrollbar-track { background: transparent !important; border: none !important; }
 ::-webkit-scrollbar-thumb { background: rgba(150, 205, 198, .30) !important; border: none !important; border-radius: 3px !important; }
