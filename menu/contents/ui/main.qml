@@ -287,6 +287,8 @@ PlasmoidItem {
             onTriggered: kickoff.expanded = true
         }
 
+        SteadyIcons {}
+
         RowLayout {
             id: iconLabelRow
             anchors.fill: parent
