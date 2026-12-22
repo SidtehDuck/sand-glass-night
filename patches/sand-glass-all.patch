@@ -115,10 +115,10 @@ index f749d90..48e585a 100644
                      QBitmap mask = QBitmap::fromImage(loadedImage.createAlphaMask());
 diff --git a/src/output/qtwidgets/GlassWindow.h b/src/output/qtwidgets/GlassWindow.h
 new file mode 100644
-index 0000000..6c553c9
+index 0000000..ba25848
 --- /dev/null
 +++ b/src/output/qtwidgets/GlassWindow.h
-@@ -0,0 +1,1371 @@
+@@ -0,0 +1,1392 @@
 +// SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only
 +// Sand Glass main windows: one pane of blurred glass (title bar included) with the
 +// central widget on an opaque sand sheet. The current place in a KFilePlacesView
@@ -212,6 +212,8 @@ index 0000000..6c553c9
 +        }
 +        if (isPane(widget)) {
 +            addWindow(widget);
++        } else if (widget->inherits("KMessageWidget")) {
++            widget->setContentsMargins(7, 0, 0, 0); // see paintMessage()
 +        } else if (widget->inherits("QQuickWidget")) {
 +            clearQuick(widget);
 +        } else if (widget->inherits("ModuleView") && widget->parentWidget() && widget->parentWidget()->layout()) {
@@ -467,8 +469,27 @@ index 0000000..6c553c9
 +        return true;
 +    }
 +
++    // Error and warning strips: a tinted, rounded pebble on the sheet instead of KDE's flat block with a line under it.
++    static void paintMessage(QWidget *widget)
++    {
++        static constexpr QRgb tints[] = {0x5fbd8a, 0x43aebb, 0xe0b45c, 0xe0706a}; // positive, information, warning, error
++        const QColor tint(tints[std::clamp(widget->property("messageType").toInt(), 0, 3)]);
++        QColor fill = tint, edge = tint;
++        fill.setAlpha(38);
++        edge.setAlpha(70);
++        QPainter p(widget);
++        p.setRenderHint(QPainter::Antialiasing);
++        p.setBrush(fill);
++        p.setPen(QPen(edge, 1));
++        p.drawRoundedRect(QRectF(widget->rect()).adjusted(2.5, 3.5, -2.5, -3.5), 11, 11);
++    }
++
 +    bool eventFilter(QObject *object, QEvent *event) override
 +    {
++        if (event->type() == QEvent::Paint && object->isWidgetType() && object->inherits("KMessageWidget")) {
++            paintMessage(static_cast<QWidget *>(object));
++            return true;
++        }
 +        if (event->type() == QEvent::Paint && object->isWidgetType() && qobject_cast<QAbstractSlider *>(object) && paintVlcSlider(static_cast<QWidget *>(object))) {
 +            return true;
 +        }
