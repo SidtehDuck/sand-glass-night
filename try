@@ -1,0 +1,12 @@
+#!/bin/sh
+# Open ONE app in the Sand Glass theme:  ./try kwrite  or  ./try --dark kwrite      The rest of the desktop is untouched.
+here=$(dirname "$(readlink -f "$0")")
+skin=sand-glass; conf=config
+[ "$1" = --dark ] && { skin=sand-glass-night; conf=config-night; shift; }
+mkdir -p "$here/preview-data/union/styles"; ln -sfn ../data/icons "$here/preview-data/icons"; ln -sfn ../data/org.kde.syntax-highlighting "$here/preview-data/org.kde.syntax-highlighting"
+for s in sand-glass:style sand-glass-night:style-night; do ln -sfn "../../../${s#*:}" "$here/preview-data/union/styles/${s%%:*}"; done
+export XDG_DATA_DIRS="$here/data:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+export XDG_DATA_HOME="$here/preview-data" # the project's own style and icons, not the installed copy
+export QT_PLUGIN_PATH="$here/plugins${QT_PLUGIN_PATH:+:$QT_PLUGIN_PATH}" XDG_CONFIG_HOME="$here/$conf" \
+  UNION_STYLE_NAME=$skin UNION_DISABLE_STYLE_CACHE=1 QT_STYLE_OVERRIDE=Union QT_QUICK_CONTROLS_STYLE=org.kde.union
+exec "$@"

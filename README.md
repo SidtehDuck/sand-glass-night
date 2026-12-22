@@ -1,0 +1,99 @@
+# Sand Glass Night
+
+A KDE Plasma 6 look made of dark wet stone and teal glass: glass windows with refraction, tabs that flow into the page, pearls for knobs and window buttons, its own icons, cursors, start menu and task bar, and matching styles for the apps around it. After the "Digital Clock Settings" mockup by Oxygen Labs.
+
+![Stock KDE Plasma on the left, Sand Glass Night on the right](docs/before-after.png)
+
+Left: Plasma as it comes. Right: the same windows with this.
+
+![Desktop](docs/clean.png)
+![Terminal apps](docs/terminals.png)
+![Dolphin and System Settings](docs/apps.png)
+![Start menu](docs/menu.png)
+
+This is not a set of dotfiles. Two parts are compiled against the installed Plasma, because no theme format can do them:
+
+| Part | What it does |
+|---|---|
+| `patches/`, `build/` | Union, Plasma's style engine, with a patched widget plugin: glass windows, the stone sheet, flowing tabs |
+| `kwin-glass/` | a KWin effect (blur with a lens at the rim) and the title bar |
+| `style/`, `style-night/` | the Union theme, day and night. Night is generated |
+| `data/` | icons, cursors, Plasma theme, editor colours. Generated |
+| `menu/` | the start menu, a fork of Kickoff |
+| `desktop/` | Firefox, Vesktop, Konsole, Kate, VS Code, VSCodium, Obsidian, mpv, Claude Code, btop, cava, fastfetch, nvim, yazi, lazygit, and the scripts that switch it all on |
+
+## What it needs
+- **Plasma 6.8.4 on Wayland, with Union.** The patches are written for exactly this version. `build.sh` tries others and says so if a patch does not fit.
+- To build: `git cmake extra-cmake-modules`, a C++23 compiler, and the development files of Qt 6, KWin, KDecoration, KWindowSystem, KConfig, Union and the Vulkan headers. On Arch: `sudo pacman -S --needed base-devel git cmake extra-cmake-modules vulkan-headers kwin kdecoration union`
+- To install: `python3`, ImageMagick (`magick`). To draw the artwork again also `python-numpy`, `librsvg` and Breeze's icons.
+
+Only tested on Arch (EndeavourOS). Other distributions with the same Plasma should work, but nobody has tried.
+
+## Install
+```sh
+./build.sh                      # compile, about a minute
+./install                       # copy to the home folder; add a picture to use another wallpaper than the one in here
+```
+Log out and in. Then, if you like:
+```sh
+desktop/taskbar                      # the short centred task bar, as a new panel
+desktop/login-screen                 # the login screen (SDDM with Breeze), asks for sudo
+```
+The desktop wallpaper is set by hand: `wallpaper/greenlive.png`, or `greenlive.mp4` with a video wallpaper plugin such as Smart Video Wallpaper Reborn. All colours were taken from it.
+
+The shortcuts on Firefox's new tab are white silhouettes on glass. Add your own sites in `~/.config/sand-glass/sites.txt` (format: `desktop/newtab_sites.txt`) and run `./install` again.
+
+No root is needed except for the login screen: everything lives in `~/.local` and `~/.config`.
+
+## If something goes wrong
+- A login that does not finish, or a Plasma update, makes the next login use plain Breeze by itself. `~/.local/state/sand-glass/status` says why. After an update: `./build.sh && ./install`.
+- Everything back as it was: `kde-look restore before-sand-glass` (saved by the first install).
+- Black screen: Ctrl+Alt+F3, log in, `sg-rescue` (or `sg-rescue plain`), `reboot`.
+
+## Change it
+- Another font: `desktop/font "Inter"`, then `./install`.
+- The stone is too speckled or too plain? `SPECKS` in `make_assets.py`, then the scripts below.
+- `./try --dark dolphin` opens one app in the theme from this folder, the desktop stays as it is.
+- `GLASS=1 bench/run OUT.png WALLPAPER -- ./try --dark APP` photographs it in a hidden KWin with its own settings. Off-screen grabs hide compositor problems. `XWAYLAND=1` for X11 apps. Never run a nested `kwin_wayland` on the real `~/.config`.
+- `LOOK=stock bench/scene apps ...` photographs plain Plasma with the same windows, for a before and after.
+- `bench/scene terminals OUT.png WALLPAPER DEMO_HOME` photographs a whole desktop with the task bar; the scenes are in `bench/scenes/`. The pictures above were made this way.
+- `python3 test/lint.py` checks that everything agrees: colours, contrast, icons, links, paths.
+- After a change to the plugin source in `build/union`: `git -C build/union diff HEAD > patches/sand-glass-all.patch`.
+
+| Script | Draws |
+|---|---|
+| `make_assets.py`, then `make_night.py` | gradients and stone of both skins; never edit `style-night/` by hand |
+| `make_icons.py` (runs `make_app_icons.py`) | folders and places; apps, settings and file types. One line per icon in the tables at the top |
+| `make_cursors.py` | cursors, from an installed Bibata |
+| `make_plasma.py` | panel, popups, start menu |
+| `desktop/make_editor_styles.py` | one palette for Kate, VS Code and Obsidian |
+| `desktop/make_tui_styles.py` | the same palette for the terminal apps |
+| `desktop/make_app_styles.py LOOK` | Vesktop and Konsole, on top of an older theme that is not in here; the results are |
+
+Things that took a while to find out:
+- Stock Union 6.8.4 crashes on plain background images; `patches/1-plain-image-crash.patch` is that fix alone.
+- KWin does not draw what lies under opaque parts of a window, so glass next to a web page blurs black unless the effect marks the window as translucent.
+- Breeze's list rows get their inset only while hovered; toggles that hang on it jump. `test/hover.cpp` watches for that.
+- The bench uses the fastest graphics card. For the integrated one: `KWIN_RENDER_NODES=/dev/dri/renderD128`.
+- `make_night.py` and `make_plasma.py` must not run at the same time.
+- Claude Desktop cannot be themed. A window rule makes it slightly see-through over the glass instead.
+
+## What the designers say (Filip Fila's post 2026-12-20, Nuno Pinheiro's KDAB video "How Much Freedom Should a UI Framework Give You?")
+- The scene is a beach: raised = piles of sand, sunken = pressed into it, glass = the sea surface. Nature has no outlines and no single flat colours.
+- Depth separates content, not borders. Wells: shade falls in from the top and left, light on the bottom and right lip.
+- Transparency only on the less important parts of a window. The glass should read as a hole, shaded by the sheet.
+- Active things glow. Pressing shrinks the shadow. (Light that follows the mouse was tried and dropped, for speed.)
+- Accents are a gradient of neighbours, cold to warm, so more reads as warmer (sliders, progress).
+- Vertical tabs merge with the page. Things may escape their box. Not done yet: wobbling buttons.
+
+
+## Licences
+Our own scripts, artwork and app styles: GPL-3.0-or-later (`LICENSE`). Everything made from someone else's work keeps their licence; the texts are in `LICENSES/`.
+- `patches/`: LGPL-2.1-only or LGPL-3.0-only, like [Union](https://invent.kde.org/plasma/union). `style/` builds on its Breeze style (BSD-2-Clause).
+- `kwin-glass/`: GPL-2.0-or-later, from [KWin](https://invent.kde.org/plasma/kwin)'s blur. `menu/`: GPL-2.0-or-later, from Kickoff in [plasma-desktop](https://invent.kde.org/plasma/plasma-desktop).
+- `data/icons/SandGlass-cursors`: GPL-3.0-or-later, recoloured [Bibata](https://github.com/ful1e5/Bibata_Cursor) by Abdulkaiz Khatri.
+- `data/icons/*/actions`: some line icons are from [Breeze](https://invent.kde.org/frameworks/breeze-icons), LGPL-3.0-or-later. The icons for apps, settings, files and folders are our own, with the glyphs below.
+- `glyphs/lines`: ISC, [Lucide](https://lucide.dev). `glyphs/brands`: CC0, [Simple Icons](https://simpleicons.org), except `comfyui.svg` from ComfyUI; the logos remain trademarks of their owners.
+- `wallpaper/`: not ours. Downloaded from [wallpapers-clan.com](https://wallpapers-clan.com/desktop-wallpapers/man-dark-city-in-the-rain-gif/); we could not find out who painted it. If it is yours, open an issue and it gets credit or goes.
+- `fonts/`: OFL-1.1: Instrument Sans, which the theme uses, and Figtree, Hanken Grotesk, Inter and IBM Plex Sans to choose from.
+- `desktop/mpv/modernz.conf`: the settings file of [ModernZ](https://github.com/Samillion/ModernZ) with other colours.

@@ -1,0 +1,118 @@
+/* Sand Glass, on top of Breeze. Rule of the look: a beach. Raised things are piles of sand, sunken things are pressed into it,
+ * glass is the water. No outlines: shade and light separate things, and only active things glow.
+ * Union has no gradients, so gloss comes from stretched images. Padding here is "left/right top/bottom". */
+:root {
+    --corner-radius: 9px;
+    --edge: rgba(138, 114, 78, 0.20);
+    --edge-low: rgba(118, 94, 58, 0.34);
+    --lit: rgba(255, 255, 255, 0.90);
+    --teal-edge: rgba(40, 122, 146, 0.55);
+    --lift: 0px 2px 5px 0px rgba(96, 68, 34, 0.36);
+    --glow: 0px 1px 8px 0px rgba(56, 188, 204, 0.62);
+    --ink: rgb(62, 54, 44);
+    --clear: rgba(0, 0, 0, 0);
+}
+applicationwindow { background-color: rgb(243, 234, 220); background-image: url("../images/sand.png"); }
+page, pane, applicationheader, applicationheader[colorset="window"] { background: none; border: none; }
+
+button, delaybutton, combobox, toolbutton.raised, roundbutton {
+    background-image: url("../images/cream.png");
+    border: 1px solid rgba(255, 255, 255, 0.75);
+    border-radius: 12px;
+    box-shadow: var(--lift);
+    inset: 4px;
+    padding: 20px 10px;
+    color: var(--ink);
+    &:hovered { background-image: url("../images/cream-hover.png"); box-shadow: 0px 1px 8px 0px rgba(56, 188, 204, 0.30); }
+    &:checked, &:highlighted { background-image: url("../images/teal.png"); border: 1px solid rgba(190, 236, 226, 0.50); box-shadow: var(--glow); color: white; }
+    &:highlighted:hovered, &:checked:hovered { background-image: url("../images/teal-hover.png"); }
+    &:pressed { background-image: url("../images/cream-press.png"); box-shadow: 0px 0px 2px 0px rgba(96, 68, 34, 0.36); }
+    &:highlighted:pressed { background-image: url("../images/teal-press.png"); box-shadow: 0px 0px 3px 0px rgba(56, 188, 204, 0.62); }
+    &:disabled { box-shadow: 0px 1px 3px 0px rgba(96, 68, 34, 0.14); }
+}
+combobox:highlighted, combobox:checked { background-image: url("../images/cream.png"); border: 1px solid rgba(255, 255, 255, 0.75); box-shadow: var(--lift); color: var(--ink); }
+
+toolbutton, button.flat, roundbutton.flat, combobox.flat {
+    background: none; border: 1px solid var(--clear); box-shadow: none; border-radius: 9px; inset: 0px; padding: 6px;
+    &:hovered { background-color: rgba(255, 255, 255, 0.34); border: 1px solid rgba(255, 255, 255, 0.45); }
+    &:pressed, &:checked { background-color: rgba(255, 255, 255, 0.52); border: 1px solid rgba(255, 255, 255, 0.6); color: var(--ink); }
+}
+
+groupbox, frame {
+    background-color: rgba(150, 120, 78, 0.05);
+    background-image: url("../images/well.png");
+    border-top: 1px solid rgba(96, 76, 48, 0.36);
+    border-left: 1px solid rgba(96, 76, 48, 0.26);
+    border-right: 1px solid rgba(255, 255, 255, 0.55);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.80);
+    border-radius: 13px;
+    padding: 18px;
+}
+groupbox.flat, frame.flat { background: none; border: none; }
+
+switch > indicator, switchdelegate > indicator {
+    width: 42px; height: 22px; border-radius: 11px;
+    background-image: url("../images/groove.png");
+    border-top: 1px solid rgba(96, 76, 48, 0.36); border-left: 1px solid rgba(96, 76, 48, 0.22);
+    border-right: 1px solid rgba(255, 255, 255, 0.5); border-bottom: 1px solid rgba(255, 255, 255, 0.85);
+    & > handle {
+        width: 20px; height: 20px; border-radius: 10px;
+        background-image: url("../images/pearl.png"); border: 1px solid var(--edge); box-shadow: var(--lift);
+    }
+}
+switch:checked > indicator, switchdelegate:checked > indicator { background-image: url("../images/teal.png"); border: 1px solid rgba(190, 236, 226, 0.40); box-shadow: 0px 0px 6px 0px rgba(56, 188, 204, 0.50); }
+checkbox > indicator, radiobutton > indicator { border: 1px solid var(--edge-low); background-color: rgb(253, 250, 244); }
+checkbox > indicator { border-radius: 5px; }
+checkbox:checked > indicator, radiobutton:checked > indicator { background-color: rgb(67, 174, 187); border-color: var(--teal-edge); }
+
+progressbar.horizontal { height: 8px; }
+progressbar.vertical { width: 8px; }
+slider, progressbar {
+    background-image: url("../images/groove.png"); border: 1px solid var(--edge); border-radius: 5px;
+    & > fill, & > track, & > chunk { background-image: url("../images/progress.png"); border: 1px solid rgba(40, 122, 146, 0.25); border-radius: 5px; }
+}
+slider > handle { background-image: url("../images/pearl.png"); border: 1px solid var(--edge-low); box-shadow: none; }
+
+textfield, textarea, spinbox, searchfield {
+    background-color: rgb(252, 249, 243); border: 1px solid var(--edge); border-top-color: var(--edge-low); border-radius: 11px;
+    &:active-focus { border: 1px solid var(--teal-edge); }
+}
+/* One line of text is a groove pressed into the sheet. */
+textfield, searchfield { background-image: url("../images/field.png"); padding: 12px 6px; }
+
+/* Files and lists: a soft teal wash, not a solid slab. */
+itemdelegate { padding: 12px 9px; spacing: 10px; }
+itemviewitem, itemdelegate {
+    border-radius: 10px;
+    &:hovered { background-color: rgba(67, 174, 187, 0.05); border: 1px solid var(--clear); }
+    &:highlighted { background-color: rgba(67, 174, 187, 0.22); border: 1px solid rgba(67, 160, 178, 0.45); color: var(--ink); }
+}
+/* Breeze gives list rows their inset only while hovered, and things that hang on it (the toggles in System Settings) jump. Keep it still. */
+itemdelegate.inside-list.hover-enabled, itemdelegate.inside-list.hover-enabled.last-in-list {
+    inset: 6px 3px;
+    &:hovered, &:active-focus, &:pressed, &:highlighted { inset: 6px 3px; }
+}
+menuitem:highlighted, menuitem:hovered { background-image: url("../images/teal.png"); border: 1px solid var(--teal-edge); color: white; }
+menuitem { height: 27px; padding: 9px 3px; spacing: 8px; border-radius: 8px; }
+menu { padding: 5px; }
+tooltip { border-radius: 10px; border: 1px solid var(--edge); background-color: rgb(247, 241, 230); padding: 9px 6px; }
+menu, popup { border-radius: 12px; border: 1px solid var(--edge); background-color: rgb(247, 241, 230); }
+
+/* Everything around the sheet lets the glass through. */
+toolbar, toolbar.header, toolbar.footer, menubar, statusbar, dockwidget, splitter, titlebar {
+    background: none; border: 1px solid var(--clear); color: rgb(22, 40, 38);
+}
+/* Scroll bars are a thin floating pill, with no track. */
+scrollbar, scrollbar.vertical, scrollbar.horizontal, scrollbar.noninteractive {
+    background: none; border: none; width: 14px; height: 14px; padding: 5px;
+    & > handle { background-color: rgba(150, 128, 94, 0.40); border: none; border-radius: 3px; &:hovered, &:pressed { background-color: rgba(67, 174, 187, 0.80); border: none; } }
+}
+applicationheader.with-separator, applicationheader[colorset="window"].with-separator { border: none; }
+toolbar > separator { background-color: var(--clear); } /* the groups of buttons are separate already */
+toolbutton:disabled > indicator { visibility: hidden; }
+toolbutton.with-inline-arrow > indicator { visibility: hidden; }
+scrollareacorner { background: none; }
+/* Glass stays glass when another window is in front. Breeze has stronger rules for that, so these have to be as strong. */
+.inactive toolbar, .inactive toolbar.header, .inactive toolbar.footer, .inactive menubar, .inactive statusbar, .inactive dockwidget, .inactive splitter, .inactive titlebar {
+    background: none; background-color: var(--clear); border: 1px solid var(--clear); border-color: var(--clear);
+}

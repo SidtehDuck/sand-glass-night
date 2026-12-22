@@ -1,0 +1,26 @@
+# Shortcuts on Firefox's new tab: part of the address = glyph. "@x" is a brand from glyphs/brands, "x" a line drawing from glyphs/lines, "+x" the same filled.
+# All white on glass. Other sites show their own icon without its colours.
+# Your own sites go into ~/.config/sand-glass/sites.txt, same format; then run ./install again.
+youtube.com = @youtube
+reddit.com = @reddit
+github.com = @github
+mail.google.com = @gmail
+www.google. = @google
+whatsapp.com = @whatsapp
+claude.ai = @claude
+4chan = @4chan
+twitch.tv = @twitch
+spotify.com = @spotify
+netflix.com = @netflix
+wikipedia.org = @wikipedia
+x.com = @x
+instagram.com = @instagram
+duckduckgo.com = @duckduckgo
+stackoverflow.com = @stackoverflow
+archlinux.org = @archlinux
+letterboxd.com = @letterboxd
+proton.me = @protonmail
+pinterest.com = @pinterest
+discord.com = @discord
+rateyourmusic.com = disc-3
+10minutemail.com = timer

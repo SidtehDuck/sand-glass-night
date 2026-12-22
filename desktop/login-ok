@@ -1,0 +1,18 @@
+#!/bin/sh
+# Started with the desktop: after a moment, tell login.sh that this login worked.
+state=$HOME/.local/state/sand-glass
+sleep "${1:-12}"
+rm -f "$state/starting"
+if grep -q '^safe' "$state/status" 2>/dev/null; then
+    notify-send -a "Sand Glass" "Sand Glass is off" "$(cat "$state/status")"
+fi
+
+# A video wallpaper that pauses behind maximised windows stays black when such a window is there from the start:
+# it never got to draw a picture. Let it play for a moment, then give it its own setting back.
+shell() { qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "desktops().forEach(d=>{if(d.wallpaperPlugin!='luisbocanegra.smart.video.wallpaper.reborn')return;d.currentConfigGroup=['Wallpaper',d.wallpaperPlugin,'General'];$1})" 2>/dev/null; }
+sleep 4
+mode=$(shell "print(d.readConfig('PauseMode',0)+' ')" | awk '{print $1}')
+case $mode in
+  0|1|2) shell "d.writeConfig('PauseMode',3);d.reloadConfig()"; sleep 4; shell "d.writeConfig('PauseMode',$mode);d.reloadConfig()" ;;
+esac
+exit 0

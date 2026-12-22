@@ -1,0 +1,1 @@
+{ "KPlugin": { "Name": "Sand Glass", "Description": "Glass title bar with pearl buttons", "EnabledByDefault": false }, "org.kde.kdecoration3": { "blur": true, "kcmodule": false } }

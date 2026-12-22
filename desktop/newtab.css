@@ -1,0 +1,48 @@
+/* Sand Glass Night: Firefox's own start pages. Made by desktop/make_newtab.py from desktop/newtab.css. */
+@-moz-document url(about:blank), url(about:newtab), url(about:home), url(about:privatebrowsing) {
+  :root, body {
+    --newtab-background-color: #0b2528 !important; --newtab-background-color-secondary: #1f2f2e !important;
+    --newtab-text-primary-color: #d6e5e1 !important; --newtab-text-secondary-color: rgba(214, 229, 225, .72) !important;
+    --newtab-primary-action-background: #43aebb !important; --newtab-background-card: #1f2f2e !important;
+    --color-accent-primary: #43aebb !important; --color-accent-primary-hover: #5cc2cd !important;
+    --button-background-color-primary: #43aebb !important; --button-background-color-primary-hover: #5cc2cd !important;
+    --background-color-box: #1f2f2e !important; --background-color-canvas: #0b2528 !important;
+  }
+  html { background: #0b2528 !important; }
+}
+@-moz-document url(about:newtab), url(about:home), url(about:privatebrowsing) {
+  /* Smoked glass, lit from the top left */
+  body {
+    background:
+      radial-gradient(60vw 50vh at 10% -5%, rgba(160, 235, 228, .11), transparent),
+      url("@RIPPLES@") 0 0 / 1024px,
+      linear-gradient(rgba(12, 39, 43, .71), rgba(8, 22, 25, .80)),
+      url("@GLASS@") center / cover no-repeat fixed !important;
+    font-family: Instrument Sans, system-ui, sans-serif !important;
+  }
+  /* The shortcuts lie on one stone sheet; the logo stands on its edge */
+  .top-sites-list {
+    width: fit-content !important; max-width: calc(100vw - 80px) !important; box-sizing: border-box !important; margin: 0 auto !important; padding: 58px 38px 26px !important; gap: 22px 18px !important;
+    background: url("@FLECKS@"), radial-gradient(70% 90% at 0 0, rgba(47, 180, 189, .20), transparent), radial-gradient(60% 90% at 100% 100%, rgba(232, 200, 122, .10), transparent), linear-gradient(#1c2b2a, #131f1f) !important;
+    border: 1px solid rgba(168, 220, 212, .24) !important; border-radius: 24px !important;
+    box-shadow: 0 18px 50px rgba(0, 0, 0, .32), 0 3px 10px rgba(0, 0, 0, .22) !important;
+  }
+  .logo-and-wordmark-wrapper { margin: 0 0 -62px !important; padding: 0 !important; position: relative !important; z-index: 2 !important; pointer-events: none !important; }
+  .logo-and-wordmark .wordmark { display: none !important; }
+  .logo-and-wordmark .logo { width: 76px !important; height: 76px !important; margin: 0 auto !important; background: url("@FIREFOX@") center / 60px no-repeat !important; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .35)) !important; }
+  /* Tiles of frosted glass with a white silhouette */
+  .top-site-outer .tile {
+    --glyph: linear-gradient(transparent, transparent);
+    --frost: radial-gradient(90% 60% at 30% 0, rgba(255, 255, 255, .20), transparent), linear-gradient(rgba(191, 238, 230, .19), rgba(191, 238, 230, .07));
+    width: 76px !important; height: 76px !important; border: 1px solid rgba(214, 245, 239, .20) !important; border-radius: 22px !important;
+    background: var(--glyph) center / 32px 32px no-repeat, var(--frost) !important; color: #f4fbf9 !important;
+    box-shadow: inset 0 1px rgba(255, 255, 255, .20), 0 5px 12px rgba(0, 0, 0, .26) !important; transition: transform .18s ease-out, box-shadow .18s ease-out !important;
+  }
+  .top-site-outer .tile > * { filter: grayscale(1) brightness(1.25) !important; background-color: transparent !important; box-shadow: none !important; }
+  .top-site-outer .top-site-inner > a, .top-site-outer .top-site-button { padding: 8px !important; background: none !important; box-shadow: none !important; outline: none !important; }
+  .top-site-outer:is(:hover, :focus-within) .tile { transform: translateY(-3px) !important; border-color: rgba(190, 240, 236, .42) !important; box-shadow: inset 0 1px rgba(255, 255, 255, .28), 0 9px 18px rgba(0, 0, 0, .32) !important; }
+  .top-site-outer:active .tile { transform: translateY(0) !important; box-shadow: 0 2px 5px rgba(0, 0, 0, .45) !important; }
+  .top-site-outer .title { color: rgba(214, 229, 225, .88) !important; margin-top: 10px !important; font-weight: 500 !important; }
+/* @SITES@ */
+  .personalize-button { background: linear-gradient(#39524f, #243534) !important; color: #d6e5e1 !important; fill: #d6e5e1 !important; border: 1px solid rgba(191, 238, 230, .16) !important; border-radius: 50% !important; box-shadow: 0 5px 12px rgba(0, 0, 0, .38) !important; }
+}

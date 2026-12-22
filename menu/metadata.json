@@ -1,0 +1,14 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [{ "Name": "KDE (Kickoff 6.8.4), changed for Sand Glass" }],
+        "Category": "Application Launchers",
+        "Description": "Kickoff with the current category as a tab of the page, and a duck",
+        "Icon": "sand-glass-start",
+        "Id": "org.sandglass.menu",
+        "License": "GPL-2.0+",
+        "Name": "Sand Glass Menu"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-Provides": ["org.kde.plasma.launchermenu"]
+}

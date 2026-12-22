@@ -1,0 +1,9 @@
+#!/bin/bash
+# desktop/font "Instrument Sans" : change the font of the whole theme, then run ./install and log in again.
+# In fonts/ there are Hanken Grotesk, Figtree, Inter, Instrument Sans and IBM Plex Sans; any other installed font works too.
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")/.."; now=$(sed -n 's/^font = "\([^"]*\),10.*/\1/p; s/^    font = "\([^"]*\),10.*/\1/p' desktop/switch | head -1)
+[ -n "${1:-}" ] || { echo "The font is $now."; exit; }
+[[ "$1" =~ ^[A-Za-z0-9\ ]+$ ]] || { echo "Just the name of the font, please."; exit 1; }
+sed -i "s/\b$now\b/$1/g" desktop/switch desktop/newtab.css desktop/make_app_styles.py desktop/firefox/userChrome.css desktop/make_editor_styles.py desktop/taskbar desktop/vesktop/quickCss.css config*/kdeglobals
+python3 desktop/make_editor_styles.py; echo "$now -> $1. Next: ./install"

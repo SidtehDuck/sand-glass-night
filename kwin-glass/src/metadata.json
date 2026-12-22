@@ -1,0 +1,13 @@
+{
+  "KPlugin": {
+    "Category": "Appearance",
+    "Name": "Sand Glass",
+    "Description": "Blur with refracting glass edges for Sand Glass windows. Use instead of Blur, not with it.",
+    "EnabledByDefault": false,
+    "License": "GPL"
+  },
+  "org.kde.kwin.effect": {
+    "enabledByDefaultMethod": false,
+    "exclusiveGroup": "blur"
+  }
+}

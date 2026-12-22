@@ -1,0 +1,52 @@
+#!/bin/bash
+# ./install [WALLPAPER] : put Sand Glass Night in the home folder and switch to it at the next login. Little is visible before that.
+# Run ./build.sh first. The look before the first install is saved; back to it: kde-look restore before-sand-glass
+set -euo pipefail
+here=$(dirname "$(readlink -f "$0")"); home=${SG_HOME:-$HOME}
+lib=$home/.local/lib/sand-glass; share=$home/.local/share; conf=$home/.config
+version=$(kwin_wayland --version | awk '{print $2}')
+union=; for f in /usr/lib/libUnion.so."$version" /usr/lib64/libUnion.so."$version" /usr/lib/*/libUnion.so."$version"; do if [ -e "$f" ]; then union=$f; fi; done
+[ -n "$union" ] || { echo "Union $version is not installed (Plasma's new style engine), or its version differs from KWin's."; exit 1; }
+[ "$version" = "$(cat "$here/plugins/built-for" 2>/dev/null)" ] || { echo "The plugins are not built for Plasma $version yet: run ./build.sh first."; exit 1; }
+
+mkdir -p "$home/.local/bin"; cp "$here"/desktop/{kde-look,sg-rescue} "$home/.local/bin/"; chmod +x "$home/.local/bin"/{kde-look,sg-rescue}
+if [ ! -d "$lib" ] && [ ! -d "$home/backups/looks/before-sand-glass" ]; then HOME=$home KDE_LOOK_OFFLINE=1 "$here/desktop/kde-look" save before-sand-glass; fi
+# Firefox's new tab carries a blurred still of the wallpaper as its glass.
+wall=${1:-}; [ -n "$wall" ] || for w in "$home/.local/lib/sand-glass/wallpaper" "$home/.wallpapers/greenlive.png" "$here/wallpaper/greenlive.png"; do [ -f "$w" ] && { wall=$w; break; }; done
+python3 "$here/desktop/make_newtab.py" "$wall"
+
+rm -rf "$lib.new"; mkdir -p "$lib.new/plugins" "$lib.new/apps"
+cp -r "$here/plugins/styles" "$here"/kwin-glass/out/bin/{kwin,org.kde.kdecoration3} "$lib.new/plugins/"
+cp -r "$here"/desktop/{firefox,vesktop} "$lib.new/apps/"
+cp "$here"/desktop/{switch,login-ok} "$here/SandGlassNight.colors" "$lib.new/"; chmod +x "$lib.new"/{switch,login-ok}
+echo "$version" > "$lib.new/built-for"; cp "$wall" "$lib.new/wallpaper"
+ini=$home/.mozilla/firefox/profiles.ini
+[ -f "$ini" ] && awk -F= '/^\[Install/{i=1} i&&/^Default=/{print $2; exit}' "$ini" | sed "s|^|$home/.mozilla/firefox/|" > "$lib.new/firefox-profile"
+rm -rf "$lib"; mv "$lib.new" "$lib"
+
+mkdir -p "$share"/{union/styles,color-schemes,konsole,plasma/desktoptheme,fonts/sand-glass,icons,org.kde.syntax-highlighting/themes} "$conf"/{plasma-workspace/env,autostart} "$home/.local/state/sand-glass"
+for pair in style:sand-glass style-night:sand-glass-night; do
+  to=$share/union/styles/${pair#*:}; [ -L "$to" ] && rm "$to"; rm -rf "$to"; cp -r "$here/${pair%%:*}" "$to"
+done
+for t in SandGlass SandGlassNight SandGlass-cursors; do rm -rf "$share/icons/$t"; cp -r "$here/data/icons/$t" "$share/icons/"; done
+rm -rf "$share"/plasma/desktoptheme/sand-glass-{night,calm}; cp -r "$here"/data/plasma/sand-glass-{night,calm} "$share/plasma/desktoptheme/"
+mkdir -p "$share/plasma/plasmoids"; rm -rf "$share/plasma/plasmoids/org.sandglass.menu"; cp -r "$here/menu" "$share/plasma/plasmoids/org.sandglass.menu"
+cp "$here"/SandGlass*.colors "$share/color-schemes/"
+cp "$here"/fonts/* "$share/fonts/sand-glass/"
+cp "$here"/data/org.kde.syntax-highlighting/themes/* "$share/org.kde.syntax-highlighting/themes/"
+cp "$here/desktop/konsole/SandGlassNight.colorscheme" "$share/konsole/"
+fc-cache "$share/fonts" >/dev/null 2>&1 || true
+
+rm -f "$home/.local/state/sand-glass"/{apps-done,starting}
+cat > "$conf/autostart/sand-glass-ok.desktop" <<E
+[Desktop Entry]
+Type=Application
+Name=Sand Glass login check
+Comment=Tells Sand Glass that the desktop came up fine
+Exec=$lib/login-ok
+X-KDE-autostart-phase=2
+NoDisplay=true
+E
+cp "$here/desktop/login.sh" "$conf/plasma-workspace/env/sand-glass.sh"
+HOME=$home "$here/desktop/apps" || echo "Some app styles were not set, see above."
+echo "Installed. Log out and back in to switch. App styles alone show as soon as an app is reopened."

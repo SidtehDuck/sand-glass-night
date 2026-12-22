@@ -1,0 +1,58 @@
+#!/usr/bin/python3 -I
+"""desktop/apps : give VS Code, VSCodium, Obsidian, Claude Code, mpv and the terminal apps their Sand Glass styles. They show when the app is opened next.
+Other settings in the same files stay. Obsidian: every vault it knows."""
+import json, pathlib, re, shutil, subprocess
+HERE = pathlib.Path(__file__).resolve().parent; HOME = pathlib.Path.home()
+
+def set_keys(path, **keys):
+    data = json.loads(path.read_text()) if path.exists() and path.read_text().strip() else {}  # stops on comments rather than losing them
+    data |= {k.replace("__", "."): v for k, v in keys.items()}
+    path.parent.mkdir(parents=True, exist_ok=True); path.write_text(json.dumps(data, indent=2) + "\n")
+
+for command, folder in (("code", "Code"), ("codium", "VSCodium")):
+    if shutil.which(command):
+        subprocess.run([command, "--install-extension", str(HERE / "vscode/sand-glass-night.vsix"), "--force"], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        set_keys(HOME / ".config" / folder / "User/settings.json", workbench__colorTheme="Sand Glass Night")
+known = HOME / ".config/obsidian/obsidian.json"
+for v in (json.loads(known.read_text()).get("vaults", {}).values() if known.exists() else []):
+    vault = pathlib.Path(v["path"], ".obsidian")
+    if not vault.is_dir():
+        continue
+    shutil.copytree(HERE / "obsidian/Sand Glass Night", vault / "themes/Sand Glass Night", dirs_exist_ok=True)
+    set_keys(vault / "appearance.json", theme="obsidian", cssTheme="Sand Glass Night")
+vesktop = HOME / ".config/vesktop"  # its tray icon; the look itself comes with the login
+if vesktop.is_dir():
+    (vesktop / "userAssets").mkdir(exist_ok=True)
+    for name in ("tray", "trayUnread"): shutil.copy(HERE / "vesktop" / name, vesktop / "userAssets" / name)
+claude = HOME / ".claude"  # Claude Code
+if claude.is_dir():
+    (claude / "themes").mkdir(exist_ok=True); shutil.copy(HERE / "claude-code/sand-glass-night.json", claude / "themes/sand-glass-night.json")
+    set_keys(claude / "settings.json", theme="custom:sand-glass-night")
+mpv = HOME / ".config/mpv/script-opts"
+if (HOME / ".config/mpv/scripts/modernz.lua").exists():  # colours for the ModernZ controls
+    mpv.mkdir(exist_ok=True)
+    shutil.copy(HERE / "mpv/modernz.conf", mpv / "modernz.conf")
+
+# Terminal apps. A config of the user's that would be replaced is kept next to it as *.before-sand-glass; `kde-look restore` puts it back.
+TUI = HERE / "tui"
+def place(name, always=True):
+    to = HOME / ".config" / name; keep = to.with_name(to.name + ".before-sand-glass")
+    if to.is_symlink() or (to.exists() and to.read_bytes() != (TUI / name).read_bytes()):  # never write through a link
+        if not always: return
+        if keep.exists() or keep.is_symlink(): to.unlink()  # an earlier version of ours
+        else: to.rename(keep)
+    to.parent.mkdir(parents=True, exist_ok=True); shutil.copy(TUI / name, to)
+if shutil.which("btop"):
+    place("btop/themes/sand-glass-night.theme"); conf = HOME / ".config/btop/btop.conf"
+    if conf.exists():
+        keep = conf.with_name("btop.conf.before-sand-glass")
+        if not keep.exists() and "sand-glass" not in conf.read_text(): shutil.copy(conf, keep)
+        conf.write_text(re.sub(r"(?m)^color_theme = .*$", 'color_theme = "sand-glass-night"', re.sub(r"(?m)^theme_background = .*$", "theme_background = false", conf.read_text())))
+    else: conf.write_text('color_theme = "sand-glass-night"\ntheme_background = false\n')
+if shutil.which("cava"): place("cava/config")
+if shutil.which("fastfetch"): place("fastfetch/duck.txt"); place("fastfetch/config.jsonc")
+if shutil.which("nvim"):
+    place("nvim/colors/sand-glass-night.lua")
+    if not (HOME / ".config/nvim/init.vim").exists(): place("nvim/init.lua", always=False)  # someone's own setup stays: `:colorscheme sand-glass-night`
+if shutil.which("yazi"): place("yazi/theme.toml")
+if shutil.which("lazygit"): place("lazygit/config.yml")

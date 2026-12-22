@@ -1,0 +1,142 @@
+#!/usr/bin/python3 -I
+"""switch on | safe REASON : write the Sand Glass settings, or fall back to plain Breeze widgets, blur and title bars.
+Edits only the keys listed here. `kde-look restore tide` brings the old desktop back completely."""
+import os, pathlib, re, shutil, sys
+
+HOME = pathlib.Path.home()
+CONF = pathlib.Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config")
+LIB = pathlib.Path(__file__).resolve().parent
+STATE = HOME / ".local/state/sand-glass"
+
+
+def edit(path, changes, drop=()):
+    """Set keys in a KDE config file: changes = {(group, key): value}. Groups starting with a drop prefix are removed first."""
+    path = pathlib.Path(path)
+    text = path.read_text() if path.exists() else ""
+    groups, order = {}, []
+    current = ""
+    groups[current] = []; order.append(current)
+    for line in text.splitlines():
+        if re.match(r"\[.*\]\s*$", line):
+            current = line.strip()
+            if current not in groups:
+                groups[current] = []; order.append(current)
+        else:
+            groups[current].append(line)
+    for name in [g for g in order if any(g.startswith(d) for d in drop)]:
+        order.remove(name); del groups[name]
+    for (group, key), value in changes.items():
+        name = f"[{group}]"
+        if name not in groups:
+            groups[name] = []; order.append(name)
+        lines = [l for l in groups[name] if not re.match(re.escape(key) + r"(\[\$\w+\])?\s*=", l)]
+        while lines and not lines[-1].strip():
+            lines.pop()
+        groups[name] = lines + [f"{key}={value}", ""]
+    out = "\n".join("\n".join(([g] if g else []) + groups[g]) for g in order if g or groups[g]).strip("\n") + "\n"
+    if out != text:
+        mode = path.stat().st_mode if path.exists() else 0o600
+        new = path.with_name(path.name + ".sand-glass-new")
+        new.write_text(out); os.chmod(new, mode & 0o777); os.replace(new, path)
+
+
+def note(text):
+    STATE.mkdir(parents=True, exist_ok=True)
+    (STATE / "status").write_text(text + "\n")
+
+
+def start_menu(plugin):
+    """Swap Kickoff and its Sand Glass version in place, so that position, settings and favourites stay."""
+    applets = CONF / "plasma-org.kde.plasma.desktop-appletsrc"
+    if applets.exists():
+        text = applets.read_text()
+        new = re.sub(r"(?m)^plugin=(org\.kde\.plasma\.kickoff|org\.sandglass\.menu)$", "plugin=" + plugin, text)
+        if new != text:
+            applets.write_text(new)
+
+
+def claude_rule(wanted):
+    """Claude Desktop cannot be themed from inside, so KWin makes its window a little see-through over the glass."""
+    path = CONF / "kwinrulesrc"
+    text = path.read_text() if path.exists() else ""
+    if not wanted and "[sand-glass-claude]" not in text:
+        return
+    key = "Order" if re.search(r"(?m)^Order=", text) else "rules"  # KWin 6.8 rewrites the list under its new name
+    match = re.search(rf"(?m)^{key}=(.*)$", text)
+    rules = [r for r in (match.group(1).split(",") if match else []) if r and r != "sand-glass-claude"]
+    if wanted:
+        rules.append("sand-glass-claude")
+    changes = {("General", key): ",".join(rules)} | ({("General", "count"): len(rules)} if key == "rules" else {})
+    if wanted:
+        rule = {"Description": "Sand Glass: Claude on glass", "wmclass": "com.anthropic.Claude", "wmclassmatch": 1, "wmclasscomplete": "false",
+                "opacityactive": 88, "opacityactiverule": 2, "opacityinactive": 86, "opacityinactiverule": 2}
+        changes |= {("sand-glass-claude", key): value for key, value in rule.items()}
+    edit(path, changes, drop=("[sand-glass-claude]",))
+
+
+def on():
+    colours = {}
+    group = ""
+    for line in (LIB / "SandGlassNight.colors").read_text().splitlines():
+        if line.startswith("["):
+            group = line.strip()[1:-1]
+        elif "=" in line and group.startswith(("Colors:", "ColorEffects:", "WM")):
+            key, value = line.split("=", 1); colours[(group, key)] = value
+    font = "Instrument Sans,10.5,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
+    edit(CONF / "kdeglobals", colours | {
+        ("General", "ColorScheme"): "SandGlassNight", ("General", "AccentColor"): "52,156,168",
+        ("General", "font"): font, ("General", "menuFont"): font, ("General", "toolBarFont"): font,
+        ("General", "smallestReadableFont"): font.replace("10.5", "8.5"), ("WM", "activeFont"): font,
+        ("Icons", "Theme"): "SandGlassNight", ("KDE", "widgetStyle"): "Union", ("KDE", "unionStyle"): "sand-glass-night",
+    }, drop=("[Colors:", "[ColorEffects:"))
+    edit(CONF / "kwinrc", {("Plugins", "blurEnabled"): "false", ("Plugins", "sandglassEnabled"): "true",
+                           ("org.kde.kdecoration2", "library"): "org.sandglass", ("org.kde.kdecoration2", "theme"): ""})
+    claude_rule(True)
+    if not (STATE / "apps-done").exists():
+        locker = CONF / "kscreenlockerrc"
+        if (LIB / "wallpaper").exists() and "Image=" not in (locker.read_text() if locker.exists() else ""):  # one the user chose stays
+            edit(locker, {("Greeter][Wallpaper][org.kde.image][General", "Image"): (LIB / "wallpaper").as_uri()})
+        edit(CONF / "kcminputrc", {("Mouse", "cursorTheme"): "SandGlass-cursors"})
+    if "name=sand-glass-calm" not in ((CONF / "plasmarc").read_text() if (CONF / "plasmarc").exists() else ""):  # the flat panel, if chosen in System Settings, stays
+        edit(CONF / "plasmarc", {("Theme", "name"): "sand-glass-night"})
+    if not (STATE / "apps-done").exists():  # once: later changes the user makes in these apps stay
+        for app in ("kwriterc", "katerc"):
+            edit(CONF / app, {("KTextEditor Renderer", "Color Theme"): "Sand Glass Night", ("KTextEditor Renderer", "Auto Color Theme Selection"): "false"})
+        if (CONF / "digikamrc").exists():
+            text = (CONF / "digikamrc").read_text()
+            (CONF / "digikamrc").write_text(re.sub(r"(?m)^Application Style=.*$", "Application Style=Union", text))
+        start_menu("org.sandglass.menu")
+        shell = CONF / "plasmashellrc"  # a little more room for the keys on the panel
+        if shell.exists():
+            shell.write_text(re.sub(r"(?m)^(\[PlasmaViews\]\[Panel \d+\]\[Defaults\]\n(?:[^\[\n].*\n)*?thickness=)44$", r"\g<1>52", shell.read_text()))
+        edit(CONF / "dolphinrc", {("PlacesPanel", "IconSize"): "22"})
+        profile = HOME / ".local/share/konsole/Profile 1.profile"
+        if profile.exists():
+            profile.write_text(re.sub(r"(?m)^ColorScheme=.*$", "ColorScheme=SandGlassNight", profile.read_text()))
+        if (CONF / "vesktop/settings").is_dir():
+            shutil.copy(LIB / "apps/vesktop/quickCss.css", CONF / "vesktop/settings/quickCss.css")
+        firefox = (LIB / "firefox-profile").read_text().strip() if (LIB / "firefox-profile").exists() else ""
+        if firefox and pathlib.Path(firefox).is_dir():
+            (pathlib.Path(firefox) / "chrome").mkdir(exist_ok=True)
+            for name in ("userChrome.css", "userContent.css"):
+                shutil.copy(LIB / "apps/firefox" / name, pathlib.Path(firefox) / "chrome" / name)
+            shutil.copy(LIB / "apps/firefox/user.js", pathlib.Path(firefox) / "user.js")
+        STATE.mkdir(parents=True, exist_ok=True); (STATE / "apps-done").touch()
+    note("on")
+
+
+def safe(reason):
+    start_menu("org.kde.plasma.kickoff")
+    claude_rule(False)
+    edit(CONF / "kdeglobals", {("KDE", "widgetStyle"): "Breeze"})
+    edit(CONF / "kwinrc", {("Plugins", "blurEnabled"): "true", ("Plugins", "sandglassEnabled"): "false",
+                           ("org.kde.kdecoration2", "library"): "org.kde.breeze", ("org.kde.kdecoration2", "theme"): "Breeze"})
+    note("safe: " + reason)
+
+
+if len(sys.argv) > 1 and sys.argv[1] == "on":
+    on()
+elif len(sys.argv) > 1 and sys.argv[1] == "safe":
+    safe(" ".join(sys.argv[2:]) or "asked for")
+else:
+    sys.exit(__doc__)

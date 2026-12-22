@@ -1,0 +1,22 @@
+#!/bin/bash
+# desktop/login-screen [PICTURE] : the login screen (SDDM, Breeze) gets the wallpaper and the cursor of the desktop. Needs root, asks sudo.
+# desktop/login-screen undo     : as it was before
+set -euo pipefail
+here=$(dirname "$(readlink -f "$0")"); user=/usr/share/sddm/themes/breeze/theme.conf.user; mine=/usr/local/share/sand-glass; conf=/etc/sddm.conf
+if [ "${1:-}" = undo ]; then
+  if [ -e "$mine/theme.conf.user.before" ]; then sudo cp "$mine/theme.conf.user.before" "$user"; else sudo rm -f "$user"; fi
+  if [ -e "$mine/sddm.conf.before" ]; then sudo cp "$mine/sddm.conf.before" "$conf"; fi
+  sudo rm -f /etc/sddm.conf.d/sand-glass.conf
+  echo "The login screen is as before."; exit
+fi
+picture=${1:-$here/../wallpaper/greenlive.png}; [ -f "$picture" ] || { echo "No picture at $picture"; exit 1; }
+sudo install -d "$mine"
+[ -e "$user" ] && [ ! -e "$mine/theme.conf.user.before" ] && ! grep -q "$mine" "$user" && sudo cp "$user" "$mine/theme.conf.user.before"
+sudo install -m644 "$picture" "$mine/login.png"   # the login screen cannot read home folders
+printf '[General]\ntype=image\nbackground=%s\n' "$mine/login.png" | sudo tee "$user" >/dev/null
+sudo rm -rf /usr/share/icons/SandGlass-cursors; sudo cp -r "$here/../data/icons/SandGlass-cursors" /usr/share/icons/; sudo chown -R root:root /usr/share/icons/SandGlass-cursors
+if [ -f "$conf" ] && grep -q '^CursorTheme=' "$conf"; then
+  [ -e "$mine/sddm.conf.before" ] || sudo cp "$conf" "$mine/sddm.conf.before"
+  sudo sed -i 's/^CursorTheme=.*/CursorTheme=SandGlass-cursors/' "$conf"
+else sudo install -d /etc/sddm.conf.d; printf '[Theme]\nCursorTheme=SandGlass-cursors\n' | sudo tee /etc/sddm.conf.d/sand-glass.conf >/dev/null; fi
+echo "Login screen set. It shows after the next log out."

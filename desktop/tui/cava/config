@@ -1,0 +1,17 @@
+[general]
+framerate = 60
+bar_width = 2
+bar_spacing = 1
+[output]
+channels = mono
+[color]
+gradient = 1
+gradient_color_1 = '#3e7aa0'
+gradient_color_2 = '#349ca8'
+gradient_color_3 = '#43aebb'
+gradient_color_4 = '#7fd6d3'
+gradient_color_5 = '#93d1ab'
+gradient_color_6 = '#e8c87a'
+
+[smoothing]
+noise_reduction = 72

@@ -1,0 +1,34 @@
+[mgr]
+cwd = { fg = "#7fd6d3" }
+find_keyword = { fg = "#e8c87a", bold = true }
+marker_selected = { fg = "#e8c87a", bg = "#e8c87a" }
+marker_copied = { fg = "#93d1ab", bg = "#93d1ab" }
+marker_cut = { fg = "#e07a6e", bg = "#e07a6e" }
+count_selected = { fg = "#131f1f", bg = "#e8c87a" }
+border_symbol = " "
+
+[indicator]
+current = { fg = "#ecf6f3", bg = "#1f5d63" }
+parent = { fg = "#ecf6f3", bg = "#23403f" }
+preview = { fg = "#d6e5e1", bg = "#23403f" }
+padding = { open = "", close = "" }
+
+[mode]
+normal_main = { fg = "#131f1f", bg = "#7fd6d3" }
+normal_alt = { fg = "#d6e5e1", bg = "#23403f" }
+select_main = { fg = "#131f1f", bg = "#e8c87a" }
+select_alt = { fg = "#d6e5e1", bg = "#23403f" }
+
+[status]
+sep_left = { open = "", close = "" }
+sep_right = { open = "", close = "" }
+
+[filetype]
+rules = [
+  { mime = "image/*", fg = "#7fd6d3" },
+  { mime = "{audio,video}/*", fg = "#c3b4dc" },
+  { mime = "application/{zip,rar,7z*,tar,gzip,xz,zstd,bzip*}", fg = "#e8c87a" },
+  { mime = "text/x-*", fg = "#93d1ab" },
+  { url = "*/", fg = "#9fcbe6" },
+  { url = "*", fg = "#d6e5e1" },
+]

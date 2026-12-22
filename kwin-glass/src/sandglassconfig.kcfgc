@@ -1,0 +1,5 @@
+File=sandglass.kcfg
+ClassName=SandGlassConfig
+NameSpace=KWin
+Singleton=true
+Mutators=true

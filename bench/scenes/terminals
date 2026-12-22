@@ -1,0 +1,7 @@
+SIZE=11 term fetch zsh -f -c 'printf "\033[?25l"; fastfetch; sleep 99'
+term bars cava
+SIZE=8.5 term monitor btop --force-utf
+SIZE=10 term editor nvim -c 'set nowrap' -c 'normal 292Gzt6j' "$root/kwin-glass/src/blur.cpp"
+SIZE=10 term files yazi "$root/desktop/tui/nvim/colors"
+sleep 5
+place "fetch:[60,50,620,330], bars:[60,400,620,220], files:[60,640,620,340], monitor:[700,50,1160,560], editor:[700,630,1160,350]"

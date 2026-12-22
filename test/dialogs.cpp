@@ -1,0 +1,4 @@
+#include <QtWidgets>
+int main(int c,char**v){QApplication a(c,v);QString w=c>1?v[1]:"message";
+if(w=="message"){QMessageBox m(QMessageBox::Question,"Move to Trash","Do you really want to move hello.txt to the trash?",QMessageBox::Ok|QMessageBox::Cancel);m.setInformativeText("You can restore it later from the Trash.");return m.exec();}
+QDialog d;d.setWindowTitle("New Folder");auto*l=new QVBoxLayout(&d);l->addWidget(new QLabel("Create a new folder in Pictures:"));l->addWidget(new QLineEdit("Ladakh"));auto*g=new QGroupBox("Options");auto*gl=new QVBoxLayout(g);auto*k=new QCheckBox("Open it afterwards");k->setChecked(true);gl->addWidget(k);gl->addWidget(new QCheckBox("Copy the current sort order"));l->addWidget(g);auto*b=new QDialogButtonBox(QDialogButtonBox::Ok|QDialogButtonBox::Cancel);l->addWidget(b);return d.exec();}

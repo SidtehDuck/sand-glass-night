@@ -1,0 +1,177 @@
+{
+  "metadata": {
+    "copyright": [
+      "SPDX-FileCopyrightText: 2016 Volker Krause <vkrause@kde.org>",
+      "SPDX-FileCopyrightText: 2016 Dominik Haumann <dhaumann@kde.org>"
+    ],
+    "license": "SPDX-License-Identifier: MIT",
+    "revision": 13,
+    "name": "Sand Glass Night"
+  },
+  "text-styles": {
+    "Normal": {
+      "text-color": "#d6e5e1",
+      "selected-text-color": "#d6e5e1",
+      "bold": false,
+      "italic": false,
+      "underline": false,
+      "strike-through": false
+    },
+    "Keyword": {
+      "text-color": "#7fd6d3",
+      "selected-text-color": "#7fd6d3",
+      "bold": false
+    },
+    "Function": {
+      "text-color": "#9fcbe6",
+      "selected-text-color": "#9fcbe6"
+    },
+    "Variable": {
+      "text-color": "#d6e5e1",
+      "selected-text-color": "#d6e5e1"
+    },
+    "ControlFlow": {
+      "text-color": "#e8c87a",
+      "selected-text-color": "#e8c87a",
+      "bold": true
+    },
+    "Operator": {
+      "text-color": "#9cb6b2",
+      "selected-text-color": "#9cb6b2"
+    },
+    "BuiltIn": {
+      "text-color": "#9fcbe6",
+      "selected-text-color": "#9fcbe6"
+    },
+    "Extension": {
+      "text-color": "#7fd6d3",
+      "selected-text-color": "#7fd6d3",
+      "bold": false
+    },
+    "Preprocessor": {
+      "text-color": "#c3b4dc",
+      "selected-text-color": "#c3b4dc"
+    },
+    "Attribute": {
+      "text-color": "#93d1ab",
+      "selected-text-color": "#93d1ab"
+    },
+    "Char": {
+      "text-color": "#e6c79c",
+      "selected-text-color": "#e6c79c"
+    },
+    "SpecialChar": {
+      "text-color": "#ec9f7f",
+      "selected-text-color": "#ec9f7f"
+    },
+    "String": {
+      "text-color": "#e6c79c",
+      "selected-text-color": "#e6c79c"
+    },
+    "VerbatimString": {
+      "text-color": "#e6c79c",
+      "selected-text-color": "#e6c79c"
+    },
+    "SpecialString": {
+      "text-color": "#ec9f7f",
+      "selected-text-color": "#ec9f7f"
+    },
+    "Import": {
+      "text-color": "#c3b4dc",
+      "selected-text-color": "#c3b4dc"
+    },
+    "DataType": {
+      "text-color": "#93d1ab",
+      "selected-text-color": "#93d1ab"
+    },
+    "DecVal": {
+      "text-color": "#ec9f7f",
+      "selected-text-color": "#ec9f7f"
+    },
+    "BaseN": {
+      "text-color": "#ec9f7f",
+      "selected-text-color": "#ec9f7f"
+    },
+    "Float": {
+      "text-color": "#ec9f7f",
+      "selected-text-color": "#ec9f7f"
+    },
+    "Constant": {
+      "text-color": "#ec9f7f",
+      "selected-text-color": "#ec9f7f",
+      "bold": false
+    },
+    "Comment": {
+      "text-color": "#7b9792",
+      "selected-text-color": "#7b9792"
+    },
+    "Documentation": {
+      "text-color": "#7b9792",
+      "selected-text-color": "#7b9792"
+    },
+    "Annotation": {
+      "text-color": "#c3b4dc",
+      "selected-text-color": "#c3b4dc"
+    },
+    "CommentVar": {
+      "text-color": "#a9c2bd",
+      "selected-text-color": "#a9c2bd"
+    },
+    "RegionMarker": {
+      "text-color": "#a9c2bd",
+      "selected-text-color": "#a9c2bd"
+    },
+    "Information": {
+      "text-color": "#e8c87a",
+      "selected-text-color": "#e8c87a"
+    },
+    "Warning": {
+      "text-color": "#e8c87a",
+      "selected-text-color": "#e8c87a"
+    },
+    "Alert": {
+      "text-color": "#e8c87a",
+      "selected-text-color": "#e8c87a",
+      "bold": true
+    },
+    "Error": {
+      "text-color": "#e07a6e",
+      "selected-text-color": "#e07a6e",
+      "underline": true
+    },
+    "Others": {
+      "text-color": "#93d1ab",
+      "selected-text-color": "#93d1ab"
+    }
+  },
+  "editor-colors": {
+    "BackgroundColor": "#131f1f",
+    "CodeFolding": "#1f3b3c",
+    "BracketMatching": "#2b5557",
+    "CurrentLine": "#1c2b2a",
+    "IconBorder": "#131f1f",
+    "IndentationLine": "#243534",
+    "LineNumbers": "#5f7d79",
+    "CurrentLineNumber": "#d6e5e1",
+    "MarkBookmark": "#349ca8",
+    "MarkBreakpointActive": "#8b0607",
+    "MarkBreakpointReached": "#6d6e07",
+    "MarkBreakpointDisabled": "#820683",
+    "MarkExecution": "#4d4e50",
+    "MarkWarning": "#e8c87a",
+    "MarkError": "#e07a6e",
+    "ModifiedLines": "#e8c87a",
+    "ReplaceHighlight": "#2f5a48",
+    "SavedLines": "#93d1ab",
+    "SearchHighlight": "#5a5230",
+    "TextSelection": "#1f5d63",
+    "Separator": "#131f1f",
+    "SpellChecking": "#e07a6e",
+    "TabMarker": "#334947",
+    "TemplateBackground": "#1c2b2a",
+    "TemplatePlaceholder": "#23403f",
+    "TemplateFocusedPlaceholder": "#2b5557",
+    "TemplateReadOnlyPlaceholder": "#3a2827",
+    "WordWrapMarker": "#243534"
+  }
+}

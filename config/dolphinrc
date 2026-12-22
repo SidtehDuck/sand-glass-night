@@ -1,0 +1,16 @@
+[General]
+Version=202
+ViewPropsTimestamp=2026,12,22,17,39,32.522
+
+[IconsMode]
+IconSize=64
+
+[KFileDialog Settings]
+Places Icons Auto-resize=false
+Places Icons Static Size=22
+
+[MainWindow]
+MenuBar=Disabled
+
+[PlacesPanel]
+IconSize=22

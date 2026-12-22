@@ -1,0 +1,11 @@
+{
+ "KPlugin": {
+  "Id": "sand-glass-calm",
+  "Name": "Sand Glass Night (flat panel)",
+  "Description": "Smoked glass panel and popups",
+  "License": "LGPL",
+  "Version": "1.0",
+  "EnabledByDefault": true
+ },
+ "X-Plasma-API": "5.0"
+}

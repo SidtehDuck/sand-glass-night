@@ -1,0 +1,24 @@
+# built
+/build/union/
+/build/union.new/
+/build/out/
+/kwin-glass/out/
+/kwin-glass/deps/
+/plugins/
+/bench/shot
+__pycache__/
+# made for one computer: the new tab carries its wallpaper
+/desktop/firefox/userContent.css
+# what apps leave behind in the preview
+/preview-data/
+/config*/session/
+/config/katevirc
+# not ours to share, or only notes
+/test/reference.png
+/preview-*.png
+/taskbar-choices.png
+/STATUS.md
+/config*/kate/
+/bench/.run-*
+/start-choices.png
+/fonts-choices.png

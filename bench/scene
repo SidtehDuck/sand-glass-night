@@ -1,0 +1,39 @@
+#!/bin/bash
+# bench/scene NAME OUT.png WALLPAPER HOME : a picture of a whole desktop (Plasma, task bar, arranged windows) in a hidden KWin.
+# LOOK=stock shows plain Plasma as it comes, LOOK=other whatever look is set up in that HOME, for before and after pictures.
+# HOME is a throwaway home folder the theme was installed into: SG_HOME=/tmp/demo ./install. Nothing of the real session is in it.
+here=$(dirname "$(readlink -f "$0")"); root=$(dirname "$here"); name=$1; out=$2; wall=$(readlink -f "$3"); home=$(readlink -f "$4")
+work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
+cat > "$work/lib" <<L
+export HOME=$home XDG_DATA_HOME=$home/.local/share XDG_STATE_HOME=$home/.local/state QT_PLUGIN_PATH=$home/.local/lib/sand-glass/plugins QT_QUICK_CONTROLS_STYLE=org.kde.union XDG_CURRENT_DESKTOP=KDE KDE_FULL_SESSION=true KDE_SESSION_VERSION=6 PATH=$home/.local/bin:$PATH COLORTERM=truecolor
+root=$([ -d "$home/sand-glass" ] && echo "$home/sand-glass" || echo "$root"); work=$work; wall=$wall
+L
+if [ -n "$LOOK" ]; then # none of Sand Glass
+  sed -i 's/ QT_PLUGIN_PATH=[^ ]*//; s/ QT_QUICK_CONTROLS_STYLE=[^ ]*//' "$work/lib"; echo "unset QT_PLUGIN_PATH QT_QUICK_CONTROLS_STYLE QT_STYLE_OVERRIDE UNION_STYLE_NAME; LOOK=$LOOK" >> "$work/lib"
+  [ "$LOOK" = stock ] && echo "export XDG_CONFIG_DIRS=$work/none" >> "$work/lib"  # without the defaults of the distribution
+fi
+cat >> "$work/lib" <<'L'
+js() { echo "$2" > "$work/$1.js"; qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.loadScript "$work/$1.js" "$1" >/dev/null; qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.start; }
+shell() { qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$1"; }
+term() { local title=$1; shift; if [ -n "$LOOK" ]; then konsole --separate -p "LocalTabTitleFormat=$title" ${SCHEME:+-p ColorScheme=$SCHEME} -e "$@" & return; fi; konsole --separate --hide-menubar --hide-tabbar --hide-toolbars -p "LocalTabTitleFormat=$title" -p "Font=JetBrainsMono Nerd Font Mono,${SIZE:-10.5},-1,5,400,0,0,0,0,0" -p ScrollBarPosition=2 -p ColorScheme=SandGlassNight -p TerminalMargin=10 -e "$@" & }
+place() { js place "const at = { $1 }; for (const w of workspace.windowList()) for (const n in at) if (w.normalWindow && (w.caption + ' ' + w.resourceClass).includes(n)) { const [x, y, width, height] = at[n]; w.setMaximize(false, false); w.frameGeometry = { x, y, width, height } }"; }
+L
+cat "$here/scenes/$name" > "$work/scene"
+cat > "$work/go" <<G
+. "$work/lib"
+/usr/lib/kactivitymanagerd & sleep 1
+plasmashell --no-respawn & sleep 5
+if [ -z "$LOOK" ]; then
+"$HOME/sand-glass/desktop/taskbar" 2>/dev/null || "$root/desktop/taskbar"
+shell 'panels().forEach(p=>{if(!p.widgets("org.sandglass.menu").length)p.remove();else p.hiding="none"});desktops().forEach(d=>{d.wallpaperPlugin="org.kde.image";d.currentConfigGroup=["Wallpaper","org.kde.image","General"];d.writeConfig("Image","file://$wall")})'
+elif [ "$LOOK" = other ]; then
+shell 'panels().forEach(p=>p.hiding="none");desktops().forEach(d=>{d.wallpaperPlugin="org.kde.image";d.currentConfigGroup=["Wallpaper","org.kde.image","General"];d.writeConfig("Image","file://$wall")})'
+fi
+. "$work/scene"
+sleep 60
+G
+sed 's/^env -u QT_PLUGIN_PATH.*desk.qml.*$/true/' "$here/run" > "$here/.run-$$"; chmod +x "$here/.run-$$"
+[ -f "$here/scenes/$name.after" ] && after=". '$work/lib'; . '$here/scenes/$name.after'"
+[ -z "$LOOK" ] && export GLASS=1 || unset GLASS QT_PLUGIN_PATH QT_QUICK_CONTROLS_STYLE
+W=${W:-1920} H=${H:-1080} WAIT=${WAIT:-20} LIMIT=${LIMIT:-32} CONFIG="$home/.config" SIDE="$after" "$here/.run-$$" "$out" "$wall" -- bash "$work/go"
+rm -f "$here/.run-$$"

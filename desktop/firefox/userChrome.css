@@ -1,0 +1,95 @@
+/* Sand Glass Night for Firefox: tabs on glass, the current one part of the stone sheet below it.
+ * The blur behind the glass comes from the Sand Glass KWin effect. */
+:root, #main-window, #navigator-toolbox {
+  color-scheme: dark;
+  --sg-sheet: #1c2b2a; --sg-ink: #d6e5e1; --sg-soft: rgba(214, 232, 228, .70);
+  --sg-pill: rgba(191, 238, 230, .13); --sg-teal: #43aebb; --sg-curve: 14px;
+  --toolbar-bgcolor: var(--sg-sheet) !important; --toolbar-color: var(--sg-ink) !important;
+  --toolbox-bgcolor: transparent !important; --toolbox-bgcolor-inactive: transparent !important;
+  --lwt-accent-color: transparent !important; --lwt-text-color: var(--sg-ink) !important;
+  --tab-selected-bgcolor: var(--sg-sheet) !important; --tab-selected-textcolor: var(--sg-ink) !important;
+  --tabstrip-inner-border: 1px solid transparent !important; --tabs-navbar-separator-style: none !important; --chrome-content-separator-color: transparent !important;
+  --arrowpanel-background: #1c2b2a !important; --arrowpanel-color: var(--sg-ink) !important;
+  --arrowpanel-border-color: rgba(168, 220, 212, .20) !important; --arrowpanel-border-radius: 14px !important;
+  --toolbar-field-background-color: transparent !important; --toolbar-field-focus-background-color: #0e1717 !important;
+  --toolbarbutton-hover-background: var(--sg-pill) !important; --toolbarbutton-active-background: rgba(191, 238, 230, .22) !important;
+  --toolbarbutton-border-radius: 9px !important; --urlbar-box-bgcolor: transparent !important;
+  --color-accent-primary: var(--sg-teal) !important; --color-accent-primary-hover: #5cc2cd !important; --color-accent-primary-active: #358f9c !important;
+  --focus-outline-color: rgba(67, 174, 187, .8) !important;
+}
+/* One pane of glass behind everything, with a rim around the stone sheet: address bar and page. */
+#main-window { background: transparent !important; }
+body { background: radial-gradient(760px 300px at 12% 0, rgba(191, 245, 238, .09), transparent), linear-gradient(rgba(16, 50, 53, .68), rgba(12, 39, 43, .72) 40%, rgba(10, 31, 34, .76)) !important; }
+#navigator-toolbox, #browser, #tabbrowser-tabbox, #tabbrowser-tabpanels { background: transparent !important; border: none !important; }
+#navigator-toolbox { overflow: visible !important; }
+:root { --sg-rim: 10px; } /* side margin of the tools on the glass; the page itself has no frame */
+:root:is([inFullscreen], [inDOMFullscreen]) { --sg-rim: 0px; }
+/* The same order as in Dolphin: tools on the glass, tabs below them, and the current tab is part of the page's sheet.
+ * That leaves no bar between the tab and the page. */
+#navigator-toolbox { display: flex !important; flex-direction: column !important; position: relative !important; z-index: 2 !important; }
+#toolbar-menubar { order: 0; } #nav-bar { order: 1; } #PersonalToolbar { order: 2; } #TabsToolbar { order: 3; }
+#nav-bar { padding: 8px 100px 4px calc(var(--sg-rim) + 6px) !important; }
+#TabsToolbar .titlebar-buttonbox-container { position: absolute !important; top: 17px !important; inset-inline-end: 10px !important; }
+#browser, #tabbrowser-tabbox { padding: 0 !important; box-shadow: none !important; }
+.browserContainer { border: none !important; border-radius: 12px 12px 0 0 !important; overflow: clip !important; background: #131f1f !important; box-shadow: none !important; }
+:root:is([inFullscreen], [inDOMFullscreen]) .browserContainer { border-radius: 0 !important; }
+#main-window:not([sizemode="maximized"], [sizemode="fullscreen"]) body { border-radius: 14px !important; box-shadow: inset 0 1px rgba(191, 238, 230, .24) !important; }
+
+/* Tabs */
+#TabsToolbar { background: transparent !important; padding: 0 calc(var(--sg-rim) + 14px) 0 !important; }
+.titlebar-spacer { display: none !important; }
+spacer:is([part="overflow-start-indicator"], [part="overflow-end-indicator"]) { border: none !important; background: none !important; opacity: 0 !important; } /* user styles reach into shadow trees, ::part() does not work here */
+#tabbrowser-tabs { border: none !important; --tabstrip-inner-border: 1px solid transparent !important; --tab-min-width: 118px !important; }
+.tabbrowser-tab:not([pinned]) { min-width: 118px !important; }
+.tabbrowser-tab::after, .tabbrowser-tab::before { border: none !important; }
+#TabsToolbar .toolbarbutton-1, #tabbrowser-arrowscrollbox::part(scrollbutton-up), #tabbrowser-arrowscrollbox::part(scrollbutton-down) { border: none !important; border-radius: 9px !important; }
+.toolbarbutton-badge { background: linear-gradient(#5cc2cd, #349ca8) !important; color: #fff !important; border-radius: 7px !important; box-shadow: 0 1px 2px rgba(0, 0, 0, .4) !important; font-weight: 600 !important; }
+.tabbrowser-tab { padding-inline: 3px !important; overflow: visible !important; }
+.tab-background { border-radius: 10px !important; margin-block: 3px 5px !important; border: none !important; outline: none !important; box-shadow: none !important; background: transparent !important; }
+.tab-label { font-family: Instrument Sans, sans-serif !important; }
+.tabbrowser-tab:not([selected]) .tab-label { color: var(--sg-soft) !important; }
+.tabbrowser-tab:not([selected]):hover .tab-background { background: var(--sg-pill) !important; }
+.tabbrowser-tab[selected] .tab-stack { margin-bottom: -1px !important; }
+.tabbrowser-tab[selected] .tab-background { background: var(--sg-sheet) !important; border-radius: 12px 12px 0 0 !important; margin-bottom: 0 !important; box-shadow: inset 0 1px rgba(168, 220, 212, .22) !important; }
+.tabbrowser-tab[selected] .tab-label { color: var(--sg-ink) !important; }
+.tabbrowser-tab[selected] .tab-stack { overflow: visible !important; position: relative !important; }
+.tabbrowser-tab[selected] .tab-stack::before, .tabbrowser-tab[selected] .tab-stack::after {
+  content: "" !important; position: absolute !important; bottom: 0; width: var(--sg-curve); height: var(--sg-curve); pointer-events: none; z-index: 1;
+}
+.tabbrowser-tab[selected] .tab-stack::before { inset-inline-start: calc(-1 * var(--sg-curve)); background: radial-gradient(circle at 0 0, transparent calc(var(--sg-curve) - .5px), var(--sg-sheet) var(--sg-curve)); }
+.tabbrowser-tab[selected] .tab-stack::after { inset-inline-end: calc(-1 * var(--sg-curve)); background: radial-gradient(circle at 100% 0, transparent calc(var(--sg-curve) - .5px), var(--sg-sheet) var(--sg-curve)); }
+.tabbrowser-tab:not([selected]):not(:hover) .tab-close-button { display: none !important; }
+
+/* Any page can be below, in any colour, so there the current tab lies on the same flat pebble as the current app in the task bar.
+ * Only the new tab's glass is ours: its tab flows into it. */
+#navigator-toolbox:not(:has(.tabbrowser-tab[selected]:is([label="New Tab"], [label="Mozilla Firefox"]))) .tabbrowser-tab[selected] .tab-background { background: rgba(191, 238, 230, .15) !important; border-radius: 12px !important; margin-block: 3px 6px !important; box-shadow: inset 0 0 0 1px rgba(216, 255, 248, .16) !important; }
+#navigator-toolbox:not(:has(.tabbrowser-tab[selected]:is([label="New Tab"], [label="Mozilla Firefox"]))) .tabbrowser-tab[selected] .tab-stack { margin-bottom: 0 !important; }
+#navigator-toolbox:not(:has(.tabbrowser-tab[selected]:is([label="New Tab"], [label="Mozilla Firefox"]))) .tabbrowser-tab[selected]:hover .tab-background { background: rgba(191, 238, 230, .19) !important; }
+#navigator-toolbox:not(:has(.tabbrowser-tab[selected]:is([label="New Tab"], [label="Mozilla Firefox"]))) .tabbrowser-tab[selected] .tab-stack::before, #navigator-toolbox:not(:has(.tabbrowser-tab[selected]:is([label="New Tab"], [label="Mozilla Firefox"]))) .tabbrowser-tab[selected] .tab-stack::after { display: none !important; }
+#navigator-toolbox:has(.tabbrowser-tab[selected]:is([label="New Tab"], [label="Mozilla Firefox"])) .tabbrowser-tab[selected] { --sg-sheet: #275C5F; } /* the top of the new tab page, see newtab.css */
+
+/* New tab button and scroll arrows: the same soft hover as everything else, instead of Firefox's grey box */
+#TabsToolbar, #nav-bar { --toolbarbutton-background-color-hover: rgba(191, 238, 230, .12) !important; --toolbarbutton-background-color-active: rgba(191, 238, 230, .20) !important; }
+#tabs-newtab-button, #new-tab-button { background: transparent !important; border: none !important; box-shadow: none !important; }
+#tabs-newtab-button:hover > .toolbarbutton-icon, #new-tab-button:hover > .toolbarbutton-icon { background: rgba(191, 238, 230, .12) !important; border-radius: 9px !important; }
+
+/* Pearls */
+.titlebar-buttonbox { gap: 8px !important; margin-inline: 12px 8px !important; }
+.titlebar-button { appearance: none !important; padding: 0 !important; width: 13px !important; height: 13px !important; min-width: 0 !important; min-height: 0 !important; border-radius: 50% !important; align-self: center !important;
+  background: radial-gradient(circle at 38% 30%, #e2f3ef, #7da7a2) !important; box-shadow: 0 1px 1px rgba(0, 0, 0, .3) !important; }
+.titlebar-button > .toolbarbutton-icon { opacity: 0 !important; width: 13px !important; height: 13px !important; padding: 0 !important; margin: 0 !important; }
+.titlebar-button:hover { background: radial-gradient(circle at 38% 30%, #e2f3ef, #56c8cd) !important; }
+.titlebar-close:hover { background: radial-gradient(circle at 38% 30%, #fbe5dc, #ec967a) !important; }
+
+/* Address bar and buttons lie on the glass */
+#nav-bar, #PersonalToolbar { background: transparent !important; border: none !important; box-shadow: none !important; }
+#PersonalToolbar { padding: 0 calc(var(--sg-rim) + 6px) 4px !important; }
+.urlbar-background, #urlbar-background { background: linear-gradient(rgba(4, 14, 15, .62), rgba(12, 32, 34, .52)) !important; border: 1px solid rgba(0, 0, 0, .30) !important; border-bottom-color: rgba(191, 238, 230, .20) !important; border-radius: 12px !important; box-shadow: inset 0 2px 5px rgba(0, 0, 0, .30) !important; outline: none !important; }
+#urlbar[focused] .urlbar-background, #urlbar[focused] #urlbar-background { border-color: rgba(67, 174, 187, .65) !important; box-shadow: 0 0 8px rgba(56, 188, 204, .35) !important; }
+#urlbar[open] .urlbar-background, #urlbar[open] #urlbar-background { background: #131f1f !important; box-shadow: 0 10px 30px rgba(0, 0, 0, .45) !important; }
+#urlbar-input, .urlbar-input { color: var(--sg-ink) !important; font-family: Instrument Sans, sans-serif !important; }
+.urlbarView-row[selected] > .urlbarView-row-inner { background: linear-gradient(160deg, #5fbdb0, #43aebb 45%, #3e7aa0) !important; color: #fff !important; border-radius: 9px !important; }
+.toolbarbutton-1 { color: var(--sg-soft) !important; fill: currentColor !important; }
+.toolbarbutton-1:hover { color: var(--sg-ink) !important; }
+#sidebar-box, #sidebar-main { background: #172322 !important; color: var(--sg-ink) !important; }
+menupopup, panel { --panel-background: #1c2b2a !important; --panel-color: var(--sg-ink) !important; --panel-border-color: rgba(168, 220, 212, .20) !important; --panel-border-radius: 13px !important; }

@@ -1,0 +1,17 @@
+#!/bin/bash
+# desktop/taskbar : add the island, the short centred task bar, as a new panel. Run it once, after the login that turned the theme on.
+# Old panels stay: remove them by right click, Show Panel Configuration, Remove. Set hiding to "none" here if it should always be visible.
+qdbus=$(command -v qdbus6 || command -v qdbus-qt6 || command -v qdbus) || { echo "qdbus6 is missing"; exit 1; }
+"$qdbus" org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript '
+if (panels().some(p => p.widgets("org.sandglass.menu").length && p.lengthMode == "fit")) { print("The island is there already.") } else {
+  const p = new Panel; p.location = "bottom"; p.height = 52; p.alignment = "center"; p.lengthMode = "fit"; p.floating = true; p.hiding = "autohide";
+  const add = (name, group, values) => { const w = p.addWidget(name); w.currentConfigGroup = [group]; for (const k in values) w.writeConfig(k, values[k]); return w };
+  add("org.sandglass.menu", "General", { icon: "sand-glass-start" });
+  add("org.kde.plasma.pager", "General", {});
+  add("org.kde.plasma.icontasks", "General", { iconSpacing: 0, launchers: "preferred://filemanager,preferred://browser" });
+  add("org.kde.plasma.panelspacer", "General", { expanding: false, length: 20 });
+  add("org.kde.plasma.systemtray", "General", {});
+  add("org.kde.plasma.digitalclock", "Appearance", { autoFontAndSize: false, fontFamily: "Instrument Sans", fontSize: 11, fontWeight: 600, dateDisplayFormat: 2 });
+  add("org.kde.plasma.showdesktop", "General", {});
+  print("The island is at the bottom edge.")
+}'

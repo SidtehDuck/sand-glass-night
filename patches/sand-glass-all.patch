@@ -1,0 +1,1692 @@
+diff --git a/src/output/qtwidgets/BackgroundDrawing.cpp b/src/output/qtwidgets/BackgroundDrawing.cpp
+index f749d90..48e585a 100644
+--- a/src/output/qtwidgets/BackgroundDrawing.cpp
++++ b/src/output/qtwidgets/BackgroundDrawing.cpp
+@@ -13,11 +13,85 @@
+ #include <StyleRegistry.h>
+ #include <StyleUtils.h>
+ #include <algorithm>
++#include <cmath>
+ 
+ #include "LruCache.h"
+ 
+ static Union::LruImageCache imageCache;
+ 
++// Box shadows, drawn into the inset around the background. Only outside the shape, so
++// translucent backgrounds are not darkened.
++static void drawShadow(QPainter *painter, const QRectF &rect, qreal radius, const Union::Properties::ShadowPropertyGroup *shadow)
++{
++    if (!shadow || !shadow->color()) {
++        return;
++    }
++    const qreal blur = shadow->blur().value_or(0.0);
++    const qreal size = shadow->size().value_or(0.0);
++    QColor color = shadow->color().value().toQColor();
++    if (blur <= 0 || color.alpha() == 0) {
++        return;
++    }
++    QPointF offset;
++    if (shadow->offset()) {
++        offset = QPointF(shadow->offset()->horizontal().value_or(0.0), shadow->offset()->vertical().value_or(0.0));
++    }
++    QPainterPath outside;
++    outside.addRect(rect.adjusted(-60, -60, 60, 60));
++    QPainterPath shape;
++    shape.addRoundedRect(rect, radius, radius);
++    painter->save();
++    painter->setClipPath(outside.subtracted(shape), Qt::IntersectClip);
++    painter->setPen(Qt::NoPen);
++    // Stack rings so the total falls off like a blurred edge (a cosine from full to nothing).
++    const int steps = std::max(4, qRound(blur * 2));
++    const qreal strength = color.alphaF();
++    qreal below = 0.0;
++    for (int i = 0; i < steps; ++i) {
++        const qreal t = (i + 1.0) / steps;
++        const qreal target = strength * 0.5 * (1.0 - std::cos(t * M_PI)) * 0.8;
++        color.setAlphaF(std::clamp((target - below) / (1.0 - below), 0.0, 1.0));
++        below = target;
++        const qreal grow = size + blur * (0.5 - (i + 0.5) / steps);
++        painter->setBrush(color);
++        painter->drawRoundedRect(rect.translated(offset).adjusted(-grow, -grow, grow, grow), std::max(0.0, radius + grow), std::max(0.0, radius + grow));
++    }
++    painter->restore();
++}
++
++// Something pressed into the sand: no outline, only shade falling in from the top left and
++// light catching the bottom right lip. Values measured from the mockup.
++static void drawWell(QPainter *painter, const QRectF &rect, qreal radius, bool dark)
++{
++    painter->save();
++    painter->setRenderHint(QPainter::Antialiasing);
++    QPainterPath shape;
++    shape.addRoundedRect(rect, radius, radius);
++    painter->setClipPath(shape, Qt::IntersectClip);
++    painter->fillPath(shape, dark ? QColor(0, 0, 0, 40) : QColor(150, 120, 78, 10));
++    painter->setBrush(Qt::NoBrush);
++    const QRectF outer = rect.adjusted(-1, -1, 1, 1);
++    for (int i = 11; i > 0; --i) { // a stroke shifted down and right only shows on the top and left
++        painter->setPen(QPen(dark ? QColor(0, 0, 0, 13) : QColor(96, 72, 40, 5), i * 2.0));
++        painter->drawRoundedRect(outer.adjusted(-2, 0, 12, 24), radius, radius);
++    }
++    const QRectF line = rect.adjusted(0.5, 0.5, -0.5, -0.5);
++    QLinearGradient lip(line.topLeft(), line.bottomRight());
++    const qreal w = std::max(1.0, rect.width());
++    const qreal h = std::max(1.0, rect.height());
++    lip.setStart(line.topLeft());
++    lip.setFinalStop(line.topLeft() + QPointF(h * h * w / (w * w + h * h), w * w * h / (w * w + h * h)) * 2);
++    const QColor shadeSide = dark ? QColor(0, 0, 0) : QColor(96, 76, 48);
++    const qreal lit = dark ? 0.22 : 1.0;
++    lip.setColorAt(0, QColor(shadeSide.red(), shadeSide.green(), shadeSide.blue(), dark ? 120 : 92));
++    lip.setColorAt(0.46, QColor(shadeSide.red(), shadeSide.green(), shadeSide.blue(), 60));
++    lip.setColorAt(0.54, QColor(255, 255, 255, int(60 * lit)));
++    lip.setColorAt(1, QColor(255, 255, 255, int(165 * lit)));
++    painter->setPen(QPen(QBrush(lip), 1));
++    painter->drawRoundedRect(line, radius, radius);
++    painter->restore();
++}
++
+ // This file handles all the background drawing related functions
+ 
+ void drawBackgroundRectangle(QPainter *painter,
+@@ -86,6 +160,15 @@ void drawBackgroundRectangle(QPainter *painter,
+         }
+     }
+ 
++    if (parts != BackgroundParts::FrameOnly) {
++        drawShadow(painter, rect, constrainedRadii.topLeft, style->shadow());
++        if (const auto background = style->background(); background && background->image() && background->image()->source()
++            && background->image()->source()->filename() == "well.png") {
++            drawWell(painter, rect, constrainedRadii.topLeft, qApp->palette().color(QPalette::WindowText).lightness() > 128);
++            return;
++        }
++    }
++
+     // Draw background (panel)
+     if (parts != BackgroundParts::FrameOnly) {
+         if (const auto background = style->background()) {
+@@ -116,7 +199,7 @@ void drawBackgroundRectangle(QPainter *painter,
+                 imageSize.setHeight(style->layout()->height().value_or(16));
+                 imageSize.setWidth(style->layout()->width().value_or(16));
+                 auto loadedImage = imageCache.load(image->source().value(), imageSize);
+-                if (image->flags().value().testAnyFlag(Union::Properties::ImageFlag::Mask)) {
++                if (image->flags().value_or(Union::Properties::ImageFlags{}).testAnyFlag(Union::Properties::ImageFlag::Mask)) {
+                     painter->setBrush(Qt::transparent);
+                     painter->setPen(image->maskColor()->toQColor());
+                     QBitmap mask = QBitmap::fromImage(loadedImage.createAlphaMask());
+diff --git a/src/output/qtwidgets/GlassWindow.h b/src/output/qtwidgets/GlassWindow.h
+new file mode 100644
+index 0000000..6c553c9
+--- /dev/null
++++ b/src/output/qtwidgets/GlassWindow.h
+@@ -0,0 +1,1371 @@
++// SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only
++// Sand Glass main windows: one pane of blurred glass (title bar included) with the
++// central widget on an opaque sand sheet. The current place in a KFilePlacesView
++// becomes a tab that is part of the sheet's own outline.
++#pragma once
++#include <KWindowEffects>
++#include <KWindowShadow>
++#include <QAbstractScrollArea>
++#include <QAbstractSlider>
++#include <QApplication>
++#include <QDockWidget>
++#include <QEvent>
++#include <QGraphicsView>
++#include <QItemSelectionModel>
++#include <QListView>
++#include <QMainWindow>
++#include <QMenu>
++#include <QMenuBar>
++#include <QMouseEvent>
++#include <QStyleOption>
++#include <QPainter>
++#include <QPainterPath>
++#include <QPointer>
++#include <QScrollBar>
++#include <QSettings>
++#include <QDataStream>
++#include <QDialog>
++#include <QLayout>
++#include <dlfcn.h>
++#include <QTimer>
++#include <QTabBar>
++#include <QTabWidget>
++#include <QElapsedTimer>
++#include <QHash>
++#include <QIcon>
++#include <QLabel>
++#include <QStorageInfo>
++#include <QToolBar>
++#include <QToolButton>
++#include <QWindow>
++
++// Colours of the glass and the sheet, read from glass.ini next to the style's images.
++struct GlassSkin {
++    QColor glassTop, glassMiddle, glassBottom, shine, edge, sheetTop, sheetBottom, sheetEdge, shade, ink, sheetInk, heading, pill, pearl, pearlRim, auroraA, auroraB, terminal, wash;
++
++    static GlassSkin load(const QString &path)
++    {
++        const QSettings ini(path, QSettings::IniFormat);
++        const auto get = [&ini](const char *key, const char *fallback) {
++            return QColor(ini.value(QLatin1StringView(key), QLatin1StringView(fallback)).toString());
++        };
++        return {get("glassTop", "#9e9edbd0"), get("glassMiddle", "#928cc8be"), get("glassBottom", "#a694cec8"), get("shine", "#3effffff"), get("edge", "#8cffffff"),
++                get("sheetTop", "#f6efe3"), get("sheetBottom", "#eee2d1"), get("sheetEdge", "#cdfffefa"), get("shade", "#06103028"), get("ink", "#162826"),
++                get("sheetInk", "#3e362c"), get("heading", "#1a302d"), get("pill", "#ffffff"), get("pearl", "#ffffff"), get("pearlRim", "#deece4"),
++                get("auroraA", "#00000000"), get("auroraB", "#00000000"),
++                get("terminal", "#d0f6efe3"), get("wash", "#43aebb")};
++    }
++};
++
++class GlassWindow : public QObject
++{
++public:
++    static constexpr int TitleHeight = 40;
++    static constexpr int Side = 24; // glass strip (12) + the sheet's own margin (12)
++    static constexpr int Rim = 12;
++    static constexpr int DockGap = 18;
++    static constexpr int Lamp = 18; // room for the glowing dot in front of the current place
++    static constexpr double Radius = 20;
++    static constexpr double SheetRadius = 13;
++
++    static GlassWindow *self()
++    {
++        static auto *glass = new GlassWindow(qApp);
++        return glass;
++    }
++
++    void setSkin(const QPixmap &flecks, const QPixmap &ripples, const QString &ini)
++    {
++        m_skin = GlassSkin::load(ini);
++        if (m_flecks.isNull() && !flecks.isNull()) {
++            qApp->installEventFilter(this);
++        }
++        m_flecks = flecks;
++        m_ripples = ripples;
++    }
++
++    void polish(QWidget *widget)
++    {
++        if (m_flecks.isNull()) {
++            return;
++        }
++        if (isPane(widget)) {
++            addWindow(widget);
++        } else if (widget->inherits("QQuickWidget")) {
++            clearQuick(widget);
++        } else if (widget->inherits("ModuleView") && widget->parentWidget() && widget->parentWidget()->layout()) {
++            // System Settings: its page gets the sheet, its sidebar stays on the glass.
++            widget->parentWidget()->layout()->setSpacing(Side);
++        } else if (auto *bar = qobject_cast<QToolBar *>(widget)) {
++            bar->setContentsMargins(0, 0, 0, Rim + 6);
++        } else if (widget->inherits("DolphinStatusBar")) {
++            QPalette palette = widget->palette(); // see statusPill()
++            palette.setColor(QPalette::Window, QColor(0, 0, 0, 0));
++            widget->setPalette(palette);
++        } else if (qobject_cast<QGraphicsView *>(widget) && widget->parent() && widget->parent()->inherits("KItemListContainer")) {
++            widget->setProperty("_sand_clear", true); // Dolphin sets its own colour later, see eventFilter()
++            clearBase(widget);
++            for (auto *w : {widget, widget->parentWidget()}) { // no zebra stripes on glass or sand
++                QPalette plain = w->palette();
++                QColor stripe = plain.color(QPalette::AlternateBase);
++                stripe.setAlpha(0);
++                plain.setColor(QPalette::AlternateBase, stripe);
++                w->setPalette(plain);
++            }
++        } else if (isVlc()) {
++            tidyVlc(widget);
++        } else if (widget->inherits("KFilePlacesView")) {
++            addPlaces(static_cast<QListView *>(widget));
++        }
++    }
++
++    // Returns true when the panel was drawn here instead of by the stylesheet.
++    bool drawPanel(QStyle::PrimitiveElement element, const QStyleOption *option, QPainter *painter, const QWidget *widget)
++    {
++        if (m_flecks.isNull()) {
++            return false;
++        }
++        if (element == QStyle::PE_PanelLineEdit && widget && widget->inherits("KUrlNavigator")) {
++            pill(painter, QRectF(option->rect).adjusted(0.5, 1.5, -9.5, -1.5), option->state.testFlag(QStyle::State_MouseOver) ? 104 : 84);
++            return true;
++        }
++        if (element == QStyle::PE_Frame && widget && widget->inherits("DolphinStatusBar")) {
++            statusPill(painter, widget);
++            return true;
++        }
++        if (element == QStyle::PE_IndicatorToolBarSeparator && widget && widget->window()->property("_sand_glass").toBool()) {
++            return true; // paintToolGroups() already keeps the groups apart
++        }
++        if (element == QStyle::PE_FrameFocusRect && isFileView(widget)) {
++            if (painter->device() && painter->device()->devType() == QInternal::Pixmap) {
++                return true; // the second of two, see washItem()
++            }
++            painter->save();
++            painter->setRenderHint(QPainter::Antialiasing);
++            painter->setPen(QPen(QColor(67, 160, 178, 95), 1));
++            painter->setBrush(QColor(67, 174, 187, 16));
++            painter->drawRoundedRect(QRectF(option->rect).adjusted(0.5, 0.5, -0.5, -0.5), 10, 10);
++            painter->restore();
++            return true;
++        }
++        if ((element == QStyle::PE_FrameTabWidget || element == QStyle::PE_FrameTabBarBase) && widget && (flows(widget) || widget->inherits("KateTabBar"))) {
++            return true; // the sheet is the page of these tabs
++        }
++        if (element != QStyle::PE_PanelItemViewItem) {
++            return false;
++        }
++        if (isFileView(widget)) {
++            washItem(painter, option);
++            return true;
++        }
++        const auto *target = widget ? widget : dynamic_cast<QWidget *>(painter->device());
++        if (!target || !(target->inherits("KFilePlacesView") || (target->parent() && target->parent()->inherits("KFilePlacesView")))) {
++            return false;
++        }
++        m_rowHeight = option->rect.height();
++        if (const auto *item = qstyleoption_cast<const QStyleOptionViewItem *>(option)) {
++            drawCapacity(painter, item, target);
++        }
++        return true;
++    }
++
++    // Tabs that belong to the sheet are drawn with it; here only their label and a soft hover.
++    bool drawTab(QStyle::ControlElement element, const QStyleOption *option, QPainter *painter, const QWidget *widget, const QStyle *style) const
++    {
++        if (widget && widget->inherits("KateTabBar") && !m_flecks.isNull() && (element == QStyle::CE_TabBarTab || element == QStyle::CE_TabBarTabShape)) {
++            documentTab(painter, option);
++            if (element == QStyle::CE_TabBarTab) {
++                style->drawControl(QStyle::CE_TabBarTabLabel, option, painter, widget);
++            }
++            return true;
++        }
++        if ((element != QStyle::CE_TabBarTab && element != QStyle::CE_TabBarTabShape) || !widget || !flows(widget)) {
++            return false;
++        }
++        if (option->state.testFlag(QStyle::State_MouseOver) && !option->state.testFlag(QStyle::State_Selected)) {
++            pill(painter, QRectF(option->rect).adjusted(2.5, 3.5, -2.5, -4.5), 40);
++        }
++        if (element == QStyle::CE_TabBarTab) {
++            style->drawControl(QStyle::CE_TabBarTabLabel, option, painter, widget);
++        }
++        return true;
++    }
++
++    // VLC's own toolbar pictures are dark grey with a dark halo, made for light windows. Keep their shape, give them the sheet's ink.
++    QIcon readable(const QIcon &icon) const
++    {
++        if (!isVlc() || m_flecks.isNull() || icon.isNull() || !icon.name().isEmpty()) {
++            return icon;
++        }
++        static QHash<qint64, QIcon> done;
++        if (const auto it = done.constFind(icon.cacheKey()); it != done.constEnd()) {
++            return *it;
++        }
++        QImage picture = icon.pixmap(QSize(48, 48), 1.0).toImage().convertToFormat(QImage::Format_ARGB32);
++        const QColor ink = m_skin.sheetInk;
++        for (int y = 0; y < picture.height(); ++y) {
++            auto *line = reinterpret_cast<QRgb *>(picture.scanLine(y));
++            for (int x = 0; x < picture.width(); ++x) {
++                const auto [low, high] = std::minmax({qRed(line[x]), qGreen(line[x]), qBlue(line[x])});
++                if (high - low > 60) {
++                    continue; // the red of the record button and the like
++                }
++                const int alpha = qAlpha(line[x]) * std::clamp((qGray(line[x]) - 40) * 4, 0, 255) / 255;
++                line[x] = qRgba(ink.red(), ink.green(), ink.blue(), alpha);
++            }
++        }
++        if (done.size() > 200) {
++            done.clear();
++        }
++        return *done.insert(icon.cacheKey(), QIcon(QPixmap::fromImage(picture)));
++    }
++
++protected:
++    using QObject::QObject;
++
++    static bool isVlc()
++    {
++        static const bool vlc = QCoreApplication::applicationFilePath().endsWith(QLatin1StringView("/vlc"));
++        return vlc;
++    }
++
++    // A film reaches from edge to edge. In a window a thin rim stays, to have something to resize it with.
++    static bool isPlayer(const QWidget *window)
++    {
++        return isVlc() && qobject_cast<const QMainWindow *>(window);
++    }
++
++    static int playerRim(const QWidget *window)
++    {
++        return filled(window) ? 0 : 6;
++    }
++
++    // VLC's rows of controls bring the margin that the window no longer has, and buttons one can hit.
++    static void tidyVlc(QWidget *widget)
++    {
++        if (!qobject_cast<QMainWindow *>(widget->window())) {
++            return; // the floating controls of full screen have a fixed size
++        }
++        if (widget->inherits("InputControlsWidget")) {
++            widget->setContentsMargins(16, 6, 16, 0);
++        } else if (widget->inherits("ControlsWidget")) {
++            widget->setContentsMargins(12, 2, 16, 10);
++        } else if (widget->inherits("TimeLabel")) {
++            QPalette clear = widget->palette();
++            for (const auto role : {QPalette::Window, QPalette::Base, QPalette::Button}) {
++                clear.setColor(role, Qt::transparent);
++            }
++            widget->setPalette(clear);
++        } else if (auto *button = qobject_cast<QToolButton *>(widget); button && !button->property("_sand_big").toBool()) {
++            for (auto *parent = button->parentWidget(); parent; parent = parent->parentWidget()) {
++                if (parent->inherits("ControlsWidget")) {
++                    button->setProperty("_sand_big", true);
++                    const bool play = button->width() > 28 || button->inherits("PlayButton");
++                    button->setFixedSize(play ? QSize(44, 44) : QSize(36, 36));
++                    button->setIconSize(play ? QSize(30, 30) : QSize(23, 23));
++                    break;
++                }
++            }
++        }
++    }
++
++    // The open document in Kate: a tab with round shoulders in the colour of the page below. The others are only their label.
++    void documentTab(QPainter *painter, const QStyleOption *option) const
++    {
++        const QRectF rect(option->rect);
++        if (!option->state.testFlag(QStyle::State_Selected)) {
++            if (option->state.testFlag(QStyle::State_MouseOver)) {
++                pill(painter, rect.adjusted(3.5, 4.5, -3.5, -4.5), 26);
++            }
++            return;
++        }
++        QPainterPath tab(rect.bottomLeft());
++        const double r = 11, top = rect.top() + 2.5;
++        tab.lineTo(rect.left(), top + r);
++        tab.quadTo(rect.left(), top, rect.left() + r, top);
++        tab.lineTo(rect.right() - r, top);
++        tab.quadTo(rect.right(), top, rect.right(), top + r);
++        tab.lineTo(rect.bottomRight());
++        painter->save();
++        painter->setRenderHint(QPainter::Antialiasing);
++        QColor page = QApplication::palette().color(QPalette::Window); // the widget's own is see-through here
++        page.setAlpha(255);
++        painter->fillPath(tab, page);
++        QLinearGradient light(0, top, 0, top + r);
++        QColor edge = m_skin.sheetEdge;
++        light.setColorAt(0, edge);
++        edge.setAlpha(0);
++        light.setColorAt(1, edge);
++        painter->setPen(QPen(QBrush(light), 1));
++        painter->drawPath(tab);
++        painter->restore();
++    }
++
++    // VLC paints its two sliders by itself, with fixed colours. Here they are the groove and the pearl of the other sliders.
++    bool paintVlcSlider(QWidget *widget)
++    {
++        const bool volume = widget->inherits("SoundSlider");
++        if (m_flecks.isNull() || !(volume || widget->inherits("SeekSlider"))) {
++            return false;
++        }
++        const auto *slider = qobject_cast<const QAbstractSlider *>(widget);
++        if (!slider || slider->orientation() != Qt::Horizontal) {
++            return false;
++        }
++        QPainter p(widget);
++        p.setRenderHint(QPainter::Antialiasing);
++        p.setPen(Qt::NoPen);
++        const double pad = volume ? 4 : 6, middle = widget->height() / 2.0;
++        const QRectF groove(pad, middle - 2.5, widget->width() - 2 * pad, 5);
++        p.setBrush(QColor(2, 12, 13, 130));
++        p.drawRoundedRect(groove, 2.5, 2.5);
++        const double span = slider->maximum() - slider->minimum();
++        const double part = span > 0 ? std::clamp((slider->sliderPosition() - slider->minimum()) / span, 0.0, 1.0) : 0;
++        if (!widget->isEnabled() || (!volume && part <= 0)) {
++            return true;
++        }
++        QLinearGradient water(groove.topLeft(), groove.topRight()); // cold to warm: further along reads as warmer
++        water.setColorAt(0, QColor(0x3e, 0x7a, 0xa0));
++        water.setColorAt(0.5, QColor(0x43, 0xae, 0xbb));
++        water.setColorAt(volume ? 0.8 : 1, volume ? QColor(0x5f, 0xbd, 0xb0) : QColor(0x8f, 0xd0, 0xa6));
++        if (volume) {
++            water.setColorAt(1, QColor(0xe8, 0xc8, 0x7a)); // louder than 100 %
++        }
++        QRectF done = groove;
++        done.setWidth(groove.width() * part);
++        p.setBrush(water);
++        p.drawRoundedRect(done, 2.5, 2.5);
++        if (volume || widget->underMouse() || slider->isSliderDown()) {
++            const QRectF knob(done.right() - 5, middle - 5, 10, 10);
++            QRadialGradient pearl(knob.center() - QPointF(1, 1.8), 8);
++            pearl.setColorAt(0, m_skin.pearl);
++            pearl.setColorAt(1, m_skin.pearlRim);
++            p.setBrush(pearl);
++            p.drawEllipse(knob);
++        }
++        return true;
++    }
++
++    bool eventFilter(QObject *object, QEvent *event) override
++    {
++        if (event->type() == QEvent::Paint && object->isWidgetType() && qobject_cast<QAbstractSlider *>(object) && paintVlcSlider(static_cast<QWidget *>(object))) {
++            return true;
++        }
++        if (event->type() == QEvent::Paint && object->isWidgetType() && isVlc() && !m_flecks.isNull() && object->inherits("TimeLabel")) {
++            const auto *label = qobject_cast<QLabel *>(object); // only the time, without the dark box VLC puts behind it
++            if (label && qobject_cast<QMainWindow *>(label->window())) {
++                QPainter p(static_cast<QWidget *>(object));
++                p.setPen(m_skin.sheetInk);
++                p.drawText(label->rect(), Qt::AlignCenter, label->text());
++                return true;
++            }
++        }
++        // Positions come from the events: QCursor::pos() is stale on Wayland.
++        if (object->isWidgetType() && object->parent() && object->parent()->property("_sand_places").toBool()) {
++            if (event->type() == QEvent::MouseMove) {
++                hoverPlace(static_cast<QListView *>(object->parent()), static_cast<QMouseEvent *>(event)->position().toPoint());
++            } else if (event->type() == QEvent::Leave) {
++                hoverPlace(static_cast<QListView *>(object->parent()), QPoint(-1, -1));
++            }
++        }
++        if (event->type() == QEvent::Show && object->isWidgetType() && object->inherits("QQuickWidget")) {
++            clearQuick(static_cast<QWidget *>(object)); // it may have been polished before it was put in a window
++        } else if ((event->type() == QEvent::Paint || event->type() == QEvent::Enter || event->type() == QEvent::Leave || event->type() == QEvent::UpdateRequest)
++                   && object->isWidgetType() && object->inherits("QQuickWidget") && isPane(static_cast<QWidget *>(object)->window())) {
++            watchPageRows(static_cast<QWidget *>(object));
++        }
++        followLayout(object, event);
++        auto *window = object->isWidgetType() ? static_cast<QWidget *>(object) : nullptr;
++        if (!window || !window->property("_sand_glass").toBool()) {
++            if (event->type() == QEvent::PaletteChange && qobject_cast<QGraphicsView *>(object) && object->property("_sand_clear").toBool()) {
++                clearBase(static_cast<QWidget *>(object));
++            }
++            return false;
++        }
++        switch (event->type()) {
++        case QEvent::Show:
++        case QEvent::Resize:
++        case QEvent::WindowStateChange:
++            updateFrame(window);
++            break;
++        case QEvent::WindowTitleChange:
++        case QEvent::ActivationChange:
++            window->update();
++            break;
++        case QEvent::Paint:
++            paint(window);
++            break;
++        case QEvent::Leave:
++            m_hovered = -1;
++            window->update(0, 0, window->width(), TitleHeight);
++            break;
++        case QEvent::MouseMove:
++        case QEvent::MouseButtonPress:
++        case QEvent::MouseButtonRelease:
++        case QEvent::MouseButtonDblClick:
++            return mouse(window, static_cast<QMouseEvent *>(event));
++        default:
++            break;
++        }
++        return false;
++    }
++
++private:
++    static bool isFileView(const QWidget *widget)
++    {
++        return widget && (widget->inherits("KItemListContainer") || qobject_cast<const QGraphicsView *>(widget) || qobject_cast<const QGraphicsView *>(widget->parentWidget()));
++    }
++
++    // Dolphin's small status text floats over the files.
++    void statusPill(QPainter *p, const QWidget *bar) const
++    {
++        p->save();
++        p->setRenderHint(QPainter::Antialiasing);
++        QColor fill = m_skin.sheetTop;
++        fill.setAlpha(232);
++        p->setBrush(fill);
++        p->setPen(QPen(m_skin.sheetEdge, 1));
++        p->drawRoundedRect(QRectF(bar->rect()).adjusted(0.5, 0.5, -0.5, -0.5), 10, 10);
++        p->restore();
++    }
++
++    // Files under the mouse get a breath of colour, selected ones a little more.
++    void washItem(QPainter *painter, const QStyleOption *option) const
++    {
++        // Dolphin draws a selected file under the mouse twice, the second time into a picture.
++        const bool again = painter->device() && painter->device()->devType() == QInternal::Pixmap;
++        const bool selected = option->state.testFlag(QStyle::State_Selected) && !again;
++        if (!selected && !option->state.testFlag(QStyle::State_MouseOver)) {
++            return;
++        }
++        QColor fill = m_skin.wash;
++        fill.setAlpha(selected ? 42 : 10);
++        QColor edge = m_skin.wash;
++        edge.setAlpha(selected ? 80 : 0);
++        painter->save();
++        painter->setRenderHint(QPainter::Antialiasing);
++        painter->setPen(selected ? QPen(edge, 1) : QPen(Qt::NoPen));
++        painter->setBrush(fill);
++        painter->drawRoundedRect(QRectF(option->rect).adjusted(0.5, 0.5, -0.5, -0.5), 10, 10);
++        painter->restore();
++    }
++
++    // How full a disk is: a glass tube, cold to warm, with some air between it and the name.
++    // KFilePlacesView's own bar is made clear in addPlaces().
++    void drawCapacity(QPainter *painter, const QStyleOptionViewItem *item, const QWidget *target)
++    {
++        const auto *view = qobject_cast<const QListView *>(target);
++        if (!view && !(view = qobject_cast<const QListView *>(target->parentWidget()))) {
++            return;
++        }
++        const auto index = view->indexAt(item->rect.center()); // the option comes without its index
++        constexpr int CapacityBarRecommendedRole = 0x1548C5C4, UrlRole = 0x069CD12B; // from KFilePlacesModel
++        if (!index.data(CapacityBarRecommendedRole).toBool()) {
++            return;
++        }
++        const QString path = index.data(UrlRole).toUrl().toLocalFile();
++        if (path.isEmpty()) {
++            return;
++        }
++        auto &[used, age] = m_disks[path];
++        if (!age.isValid() || age.hasExpired(20000)) {
++            const QStorageInfo disk(path);
++            used = disk.isValid() && disk.isReady() && disk.bytesTotal() > 0 ? 1.0 - double(disk.bytesAvailable()) / disk.bytesTotal() : -1;
++            age.start();
++        }
++        if (used < 0) {
++            return;
++        }
++        const int icon = view->iconSize().width();
++        const int line = (icon + 7) / 8;
++        const double middle = item->rect.top() + (item->rect.height() - item->fontMetrics.height() - line) / 2 + item->fontMetrics.height() - 1 + line / 2.0 + 4;
++        const QRectF tube(item->rect.left() + icon + 5.5, middle - 2.5, item->rect.width() - icon - 11, 5);
++        painter->save();
++        painter->setRenderHint(QPainter::Antialiasing);
++        painter->setPen(QPen(QColor(0, 0, 0, 60), 1));
++        painter->setBrush(QColor(0, 0, 0, 90));
++        painter->drawRoundedRect(tube, 2.5, 2.5);
++        QRectF water = tube.adjusted(0.5, 0.5, -0.5, -0.5);
++        QLinearGradient fill(water.topLeft(), water.topRight());
++        fill.setColorAt(0, QColor(62, 134, 166));
++        fill.setColorAt(0.45, QColor(68, 174, 182));
++        fill.setColorAt(0.85, QColor(132, 196, 152));
++        fill.setColorAt(1, QColor(236, 150, 122));
++        water.setWidth(std::max(water.width() * used, 5.0));
++        painter->setPen(Qt::NoPen);
++        painter->setBrush(QColor(80, 200, 210, 34)); // it glows a little
++        painter->drawRoundedRect(water.adjusted(-1.5, -1.5, 1.5, 1.5), 4, 4);
++        painter->setBrush(fill);
++        painter->drawRoundedRect(water, 2, 2);
++        painter->restore();
++    }
++
++    // The window draws the backs of tool buttons and tabs, so it has to follow when those move.
++    static void followLayout(QObject *object, QEvent *event)
++    {
++        switch (event->type()) {
++        case QEvent::Show:
++        case QEvent::Hide:
++        case QEvent::Move:
++        case QEvent::Resize:
++            if ((qobject_cast<QToolButton *>(object) && qobject_cast<QToolBar *>(object->parent())) || qobject_cast<QTabBar *>(object)) {
++                static_cast<QWidget *>(object)->window()->update();
++            }
++            break;
++        case QEvent::Paint:
++            if (auto *bar = qobject_cast<QTabBar *>(object); bar && flows(bar) && bar->property("_sand_current").toRect() != bar->tabRect(bar->currentIndex())) {
++                bar->setProperty("_sand_current", bar->tabRect(bar->currentIndex()));
++                bar->window()->update();
++            }
++            break;
++        default:
++            break;
++        }
++    }
++
++    // A tab bar right above the sheet, as in Konsole or Dolphin: null if there is none.
++    static QTabBar *sheetTabs(const QWidget *window)
++    {
++        const auto *main = qobject_cast<const QMainWindow *>(window);
++        auto *central = main ? main->centralWidget() : nullptr;
++        if (!central) {
++            return nullptr;
++        }
++        auto tabs = central->findChildren<QTabWidget *>();
++        if (auto *self = qobject_cast<QTabWidget *>(central)) {
++            tabs.prepend(self);
++        }
++        for (auto *tab : std::as_const(tabs)) {
++            auto *bar = tab->tabBar();
++            if (tab->isVisible() && tab->tabPosition() == QTabWidget::North && bar && bar->isVisible() && tab->mapTo(central, QPoint()).y() < 12
++                && tab->width() > central->width() * 0.9) {
++                if (!bar->property("_sand_flow").toBool()) {
++                    bar->setProperty("_sand_flow", true);
++                    tab->setProperty("_sand_flow", true);
++                    tab->update();
++                }
++                return bar;
++            }
++        }
++        return nullptr;
++    }
++
++    static bool flows(const QWidget *widget)
++    {
++        return widget->property("_sand_flow").toBool();
++    }
++
++    static bool isTerminal(const QWidget *window)
++    {
++        return window->inherits("Konsole::MainWindow");
++    }
++
++    // Neighbouring tool buttons share one quiet piece of glass, the same shape as the address bar.
++    static QList<QRectF> toolGroups(const QWidget *window)
++    {
++        QList<QRectF> groups;
++        const auto bars = window->findChildren<QToolBar *>(QString(), Qt::FindDirectChildrenOnly);
++        for (const auto *bar : bars) {
++            if (!bar->isVisible() || bar->orientation() != Qt::Horizontal) {
++                continue;
++            }
++            QList<QRect> buttons;
++            const auto all = bar->findChildren<QToolButton *>(QString(), Qt::FindDirectChildrenOnly);
++            for (const auto *button : all) {
++                if (button->isVisible() && button->objectName() != QLatin1StringView("qt_toolbar_ext_button")) {
++                    buttons.append(button->geometry());
++                }
++            }
++            std::sort(buttons.begin(), buttons.end(), [](const QRect &a, const QRect &b) { return a.left() < b.left(); });
++            for (int i = 0; i < buttons.size();) {
++                QRect group = buttons[i];
++                for (++i; i < buttons.size() && buttons[i].left() - group.right() < 9; ++i) {
++                    group |= buttons[i];
++                }
++                const QRectF rect(bar->mapTo(window, group.topLeft()), group.size());
++                const double trim = std::max(0.0, (rect.height() - 34) / 2) + 0.5;
++                groups.append(rect.adjusted(-1.5, trim, 1.5, -trim));
++            }
++        }
++        return groups;
++    }
++
++    void paintToolGroups(const QWidget *window, QPainter &p) const
++    {
++        for (const auto &group : toolGroups(window)) {
++            pill(&p, group, 46);
++        }
++    }
++
++    static bool filled(const QWidget *window)
++    {
++        return window->isMaximized() || window->isFullScreen();
++    }
++
++    static bool isPane(const QWidget *widget)
++    {
++        const auto type = widget->windowType();
++        return (qobject_cast<const QMainWindow *>(widget) || qobject_cast<const QDialog *>(widget)) && widget->isWindow() && !widget->inherits("QWizard") // wizards lay out their own full-size pages
++            && (type == Qt::Window || type == Qt::Dialog || type == Qt::Sheet);
++    }
++
++    // The strip of categories in System Settings: a QQuickWidget next to the page.
++    static bool isSidebar(const QWidget *widget)
++    {
++        return widget->parentWidget() && widget->parentWidget()->findChild<QWidget *>(QString(), Qt::FindDirectChildrenOnly)
++            && widget->parentWidget()->inherits("FocusHackWidget");
++    }
++
++    static bool isDialog(const QWidget *widget)
++    {
++        return qobject_cast<const QDialog *>(widget);
++    }
++
++    // QQuickWidget draws on top of the sheet, so it must not paint a background of its own.
++    // Its setClearColor() is looked up at run time to keep Qt Quick out of apps that do not use it.
++    static void clearQuick(QWidget *widget)
++    {
++        using SetClearColor = void (*)(QWidget *, const QColor &);
++        static const auto setClearColor = reinterpret_cast<SetClearColor>(dlsym(RTLD_DEFAULT, "_ZN12QQuickWidget13setClearColorERK6QColor"));
++        if (setClearColor && isPane(widget->window())) {
++            widget->setAttribute(Qt::WA_AlwaysStackOnTop);
++            widget->setAttribute(Qt::WA_TranslucentBackground);
++            setClearColor(widget, Qt::transparent);
++            watchPageRows(widget);
++        }
++    }
++
++    // Tidy a QQuickWidget soon after it draws: pages and rows come and go while scrolling.
++    static void watchPageRows(QWidget *widget)
++    {
++        if (widget->property("_sand_tidying").toBool()) {
++            return;
++        }
++        widget->setProperty("_sand_tidying", true);
++        QTimer::singleShot(25, widget, [widget] {
++            clearPageRows(widget);
++            widget->setProperty("_sand_tidying", false);
++        });
++    }
++
++    static void setIfNeeded(QObject *object, const char *name, const QVariant &value)
++    {
++        if (object && object->property(name) != value) {
++            object->setProperty(name, value);
++        }
++    }
++
++    // Kirigami fills each page row with one plain rectangle; make that one see-through. In the
++    // System Settings sidebar also drop the lines, rest the scroll bar until the mouse is there,
++    // and remember where the current page's row is, so that it can be drawn as a tab of the sheet.
++    static void clearPageRows(QWidget *widget)
++    {
++        using Getter = QObject *(*)(const QObject *);
++        static const auto quickWindow = reinterpret_cast<Getter>(dlsym(RTLD_DEFAULT, "_ZNK12QQuickWidget11quickWindowEv"));
++        static const auto contentItem = reinterpret_cast<Getter>(dlsym(RTLD_DEFAULT, "_ZNK12QQuickWindow11contentItemEv"));
++        QObject *quick = quickWindow && contentItem ? quickWindow(widget) : nullptr;
++        QObject *root = quick ? contentItem(quick) : nullptr; // a QQuickItem, whose first base is QObject
++        if (!root) {
++            return;
++        }
++        // Settings pages are only item children, not object children, so walk the item tree.
++        using ChildItems = QList<QObject *> (*)(const QObject *); // really QList<QQuickItem *>
++        static const auto childItems = reinterpret_cast<ChildItems>(dlsym(RTLD_DEFAULT, "_ZNK10QQuickItem10childItemsEv"));
++        if (!childItems) {
++            return;
++        }
++        using MapToScene = QPointF (*)(const QObject *, const QPointF &);
++        static const auto mapToScene = reinterpret_cast<MapToScene>(dlsym(RTLD_DEFAULT, "_ZNK10QQuickItem10mapToSceneERK7QPointF"));
++        const bool sidebar = isSidebar(widget);
++        QRectF tab;
++        QList<std::pair<QObject *, int>> queue{{root, 0}};
++        while (!queue.isEmpty()) {
++            const auto [item, depth] = queue.takeFirst();
++            const bool row = QByteArrayView(item->metaObject()->className()).startsWith("PageRow");
++            const auto children = childItems(item);
++            for (auto *child : children) {
++                const QByteArrayView name(child->metaObject()->className());
++                if (row && name == "QQuickRectangle") {
++                    setIfNeeded(child, "color", QColor(Qt::transparent));
++                } else if (name.startsWith("Separator") || (sidebar && depth <= 1 && name == "QQuickRectangle" && child->property("width").toReal() <= 2)) {
++                    setIfNeeded(child, "opacity", 0.0);
++                } else if (sidebar && name.contains("ScrollBar")) {
++                    setIfNeeded(child, "opacity", widget->underMouse() ? 1.0 : 0.0);
++                } else if (sidebar && name.startsWith("CategoryItem")) {
++                    const bool current = child->property("highlighted").toBool();
++                    setIfNeeded(child->property("background").value<QObject *>(), "opacity", current ? 0.0 : 1.0);
++                    if (current && mapToScene && child->property("visible").toBool()) {
++                        const QRectF rect(mapToScene(child, QPointF()), QSizeF(child->property("width").toReal(), child->property("height").toReal()));
++                        if (rect.right() > 0 && rect.left() < widget->width() - 20 && rect.top() > 40 && rect.bottom() < widget->height()) {
++                            tab = rect;
++                        }
++                    }
++                    queue.append({child, depth + 1});
++                } else if (depth < 16) {
++                    queue.append({child, depth + 1});
++                }
++            }
++        }
++        if (sidebar && widget->property("_sand_tab").toRectF() != tab) {
++            widget->setProperty("_sand_tab", tab);
++            widget->window()->update();
++        }
++    }
++
++    void addWindow(QWidget *window)
++    {
++        if (!window->isWindow() || window->property("_sand_glass").toBool()) {
++            return;
++        }
++        window->setProperty("_sand_glass", true);
++        window->setAttribute(Qt::WA_TranslucentBackground);
++        window->overrideWindowFlags(window->windowFlags() | Qt::FramelessWindowHint);
++        // KDE apps create the native window before it is polished, and an existing surface
++        // cannot gain an alpha channel: without this the glass sits on black.
++        if (window->windowHandle() && !window->isVisible()) {
++            struct Native : QWidget {
++                using QWidget::create;
++                using QWidget::destroy;
++            };
++            auto *native = static_cast<Native *>(window);
++            native->destroy();
++            native->create();
++        }
++        // The dock layout asks for its gaps once, before the window is glass. Make it ask again.
++        QEvent changed(QEvent::StyleChange);
++        QApplication::sendEvent(window, &changed);
++        window->setMouseTracking(true);
++        window->setContentsMargins(Side, TitleHeight, Side, Side);
++        // Everything on the sheet shows the sheet instead of painting its own background.
++        QPalette palette = window->palette();
++        QColor clear = palette.color(QPalette::Window);
++        clear.setAlpha(0);
++        palette.setBrush(QPalette::Window, QBrush(clear));
++        window->setPalette(palette);
++    }
++
++    void addPlaces(QListView *view)
++    {
++        if (view->property("_sand_places").toBool()) {
++            return;
++        }
++        view->setProperty("_sand_places", true);
++        QPalette palette = view->palette();
++        palette.setColor(QPalette::Text, m_skin.ink);
++        palette.setColor(QPalette::HighlightedText, m_skin.sheetInk);
++        palette.setColor(QPalette::Highlight, QColor(0, 0, 0, 0)); // see drawCapacity()
++        QColor noLine = m_skin.heading; // headings only take the tone of this, the disk bar also its alpha
++        noLine.setAlpha(0);
++        palette.setColor(QPalette::WindowText, noLine);
++        QColor mix = m_skin.heading;
++        mix.setAlpha(0);
++        palette.setColor(QPalette::Window, mix); // headings are mixed towards this
++        view->setPalette(palette);
++        view->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
++        view->setSpacing(2);
++        struct Margins : QAbstractScrollArea {
++            using QAbstractScrollArea::setViewportMargins;
++        };
++        static_cast<Margins *>(static_cast<QAbstractScrollArea *>(view))->setViewportMargins(Lamp, 0, 4, 0);
++
++        const auto refresh = [view] {
++            view->window()->update();
++        };
++        connect(view->verticalScrollBar(), &QScrollBar::valueChanged, this, refresh);
++        connect(view->verticalScrollBar(), &QScrollBar::rangeChanged, this, refresh);
++        // The view gets its model and selection model after it is polished.
++        QMetaObject::invokeMethod(
++            this,
++            [this, view = QPointer<QListView>(view), refresh] {
++                if (view && view->selectionModel()) {
++                    connect(view->selectionModel(), &QItemSelectionModel::selectionChanged, this, refresh);
++                    connect(view->model(), &QAbstractItemModel::rowsInserted, this, refresh, Qt::QueuedConnection);
++                    connect(view->model(), &QAbstractItemModel::rowsRemoved, this, refresh, Qt::QueuedConnection);
++                    refresh();
++                }
++            },
++            Qt::QueuedConnection);
++    }
++
++    void clearBase(QWidget *widget)
++    {
++        QPalette palette = widget->palette();
++        QColor base = palette.color(QPalette::Base);
++        if (base.alpha() == 0) {
++            return;
++        }
++        base.setAlpha(0);
++        palette.setColor(QPalette::Base, base);
++        widget->setPalette(palette);
++    }
++
++    void pill(QPainter *p, const QRectF &rect, int alpha) const
++    {
++        const auto tone = [this](int a) {
++            QColor c = m_skin.pill;
++            c.setAlpha(std::clamp(a * m_skin.pill.alpha() / 255, 0, 255));
++            return c;
++        };
++        p->save();
++        p->setRenderHint(QPainter::Antialiasing);
++        QLinearGradient fill(rect.topLeft(), rect.bottomLeft());
++        fill.setColorAt(0, tone(alpha + 22));
++        fill.setColorAt(1, tone(alpha - 14));
++        QLinearGradient edge(rect.topLeft(), rect.bottomLeft());
++        edge.setColorAt(0, tone(120));
++        edge.setColorAt(1, tone(60));
++        p->setBrush(fill);
++        p->setPen(QPen(QBrush(edge), 1));
++        p->drawRoundedRect(rect, 10, 10);
++        p->restore();
++    }
++
++    // Rows of the places list in window coordinates, without section headings.
++    template<typename Function>
++    void eachPlace(const QWidget *window, Function &&function) const
++    {
++        const auto views = window->findChildren<QListView *>();
++        for (const auto *view : views) {
++            if (!view->isVisible() || !view->property("_sand_places").toBool() || !view->selectionModel()) {
++                continue;
++            }
++            const QVariant hover = view->property("_sand_hover");
++            const int hovered = hover.isValid() ? hover.toInt() : -1;
++            const QRect visible = view->viewport()->rect();
++            for (int i = 0; i < view->model()->rowCount(); ++i) {
++                const auto index = view->model()->index(i, 0);
++                QRect row = view->isRowHidden(i) ? QRect() : view->visualRect(index);
++                if (row.isEmpty()) {
++                    continue;
++                }
++                row.setTop(row.bottom() + 1 - std::min(m_rowHeight, row.height()));
++                if (!visible.contains(row.adjusted(2, 2, -2, -2))) {
++                    continue;
++                }
++                const QRectF rect = QRectF(view->viewport()->mapTo(window, row.topLeft()), row.size()).adjusted(-Lamp, 0, 0, 0);
++                function(rect, view->selectionModel()->isSelected(index), i == hovered);
++            }
++        }
++    }
++
++    // The selected place; null if there is none in view.
++    QRectF tabRect(const QWidget *window) const
++    {
++        QRectF tab;
++        if (window->inherits("SettingsBase")) {
++            const auto widgets = window->findChildren<QWidget *>();
++            for (const auto *widget : widgets) {
++                const QRectF row = widget->property("_sand_tab").toRectF();
++                if (!row.isEmpty() && widget->isVisible()) {
++                    return row.translated(widget->mapTo(window, QPoint(0, 0))).adjusted(-13, 1, 0, -1);
++                }
++            }
++            return tab;
++        }
++        eachPlace(window, [&tab](const QRectF &rect, bool selected, bool) {
++            if (selected) {
++                tab = rect.adjusted(0, 0.5, 0, -0.5);
++            }
++        });
++        return tab;
++    }
++
++    static void lamp(QPainter *p, const QPointF &c)
++    {
++        p->setPen(Qt::NoPen);
++        QRadialGradient glow(c, 10);
++        glow.setColorAt(0, QColor(60, 190, 205, 150));
++        glow.setColorAt(0.45, QColor(80, 200, 210, 70));
++        glow.setColorAt(1, QColor(80, 200, 210, 0));
++        p->setBrush(glow);
++        p->drawEllipse(c, 10, 10);
++        QLinearGradient orb(c - QPointF(0, 4), c + QPointF(0, 4));
++        orb.setColorAt(0, QColor(140, 200, 160));
++        orb.setColorAt(0.5, QColor(58, 170, 178));
++        orb.setColorAt(1, QColor(44, 110, 150));
++        p->setBrush(orb);
++        p->drawEllipse(c, 4, 4);
++        p->setBrush(QColor(255, 255, 255, 205));
++        p->drawEllipse(c - QPointF(0.8, 1.7), 1.5, 1.0);
++    }
++
++    // Only a change of row repaints anything; moving the mouse within one costs nothing.
++    static void hoverPlace(QListView *view, const QPoint &pos)
++    {
++        const auto index = view->indexAt(pos);
++        const int row = index.isValid() ? index.row() : -1;
++        const QVariant old = view->property("_sand_hover");
++        if (old.isValid() ? old.toInt() == row : row < 0) {
++            return;
++        }
++        view->setProperty("_sand_hover", row);
++        const QRect column(view->mapTo(view->window(), QPoint(0, 0)), view->size());
++        view->window()->update(column.adjusted(-Lamp, 0, Lamp, 0));
++    }
++
++    static QPainterPath sheetPath(const QRectF &sheet, const QRectF &tab)
++    {
++        QPainterPath path;
++        path.addRoundedRect(sheet, SheetRadius, SheetRadius);
++        if (tab.isNull() || tab.left() >= sheet.left()) {
++            return path;
++        }
++        const double x = sheet.left();
++        QPainterPath body;
++        body.addRoundedRect(QRectF(tab.left(), tab.top(), x - tab.left() + 30, tab.height()), 12, 12);
++        path = path.united(body);
++        if (tab.top() <= sheet.top()) { // flush with the corner: no step there
++            QPainterPath corner;
++            corner.addRect(QRectF(x - 1, sheet.top(), SheetRadius + 1, SheetRadius));
++            path = path.united(corner);
++        }
++        const double above = std::clamp(tab.top() - sheet.top() - SheetRadius, 0.0, 20.0);
++        const double below = std::clamp(sheet.bottom() - SheetRadius - tab.bottom(), 0.0, 20.0);
++        if (above > 1) {
++            QPainterPath f;
++            f.moveTo(x + 1, tab.top() - above);
++            f.lineTo(x, tab.top() - above);
++            f.arcTo(QRectF(x - 2 * above, tab.top() - 2 * above, 2 * above, 2 * above), 0, -90);
++            f.lineTo(x - above, tab.top() + 1);
++            f.lineTo(x + 1, tab.top() + 1);
++            f.closeSubpath();
++            path = path.united(f);
++        }
++        if (below > 1) {
++            QPainterPath f;
++            f.moveTo(x + 1, tab.bottom() + below);
++            f.lineTo(x, tab.bottom() + below);
++            f.arcTo(QRectF(x - 2 * below, tab.bottom(), 2 * below, 2 * below), 0, 90);
++            f.lineTo(x - below, tab.bottom() - 1);
++            f.lineTo(x + 1, tab.bottom() - 1);
++            f.closeSubpath();
++            path = path.united(f);
++        }
++        return path;
++    }
++
++    static QPainterPath outline(const QWidget *window, const QRectF &sheet, const QRectF &tab)
++    {
++        const auto *bar = sheetTabs(window);
++        if (!bar) {
++            return sheetPath(sheet, tab);
++        }
++        // The same shape for a tab on top, with x and y swapped.
++        const auto swapped = [](const QRectF &r) {
++            return QRectF(r.y(), r.x(), r.height(), r.width());
++        };
++        QRectF top(bar->mapTo(window, bar->tabRect(bar->currentIndex()).topLeft()), bar->tabRect(bar->currentIndex()).size());
++        top.adjust(0.5, 2, -0.5, 0);
++        if (top.left() - sheet.left() < SheetRadius + 6) {
++            top.setLeft(sheet.left());
++        }
++        QPainterPath path = QTransform(0, 1, 1, 0, 0, 0).map(sheetPath(swapped(sheet), swapped(top)));
++        return tab.isNull() ? path : path.united(sheetPath(sheet, tab));
++    }
++
++    // The sand sheet: the central widget (or a dialog's contents) and a margin around it.
++    static QRectF sheetRect(const QWidget *window)
++    {
++        const auto *main = qobject_cast<const QMainWindow *>(window);
++        if (!main) {
++            return QRectF(window->contentsRect()).adjusted(-Rim, -2, Rim, Rim);
++        }
++        const auto *central = main->centralWidget();
++        if (!central || !central->isVisible()) {
++            return {};
++        }
++        QRectF rect = central->geometry();
++        if (isPlayer(window)) {
++            return filled(window) ? rect.adjusted(-SheetRadius, 0, SheetRadius, SheetRadius) : rect;
++        }
++        if (const auto *stack = central->findChild<QWidget *>(QString(), Qt::FindDirectChildrenOnly)) {
++            const auto children = stack->findChildren<QWidget *>(QString(), Qt::FindDirectChildrenOnly);
++            for (const auto *child : children) {
++                if (child->isVisible() && child->inherits("ModuleView")) {
++                    rect = QRectF(child->mapTo(window, QPoint(0, 0)), child->size());
++                }
++            }
++        }
++        // Menus that sit right on the content keep their space.
++        const auto *menu = main->menuWidget();
++        const bool touching = menu && menu->isVisible() && central->y() - menu->geometry().bottom() < Rim;
++        if (const auto *bar = sheetTabs(window)) {
++            rect.setTop(bar->mapTo(window, QPoint(0, bar->height())).y());
++            return rect.adjusted(-Rim, 0, Rim, Rim);
++        }
++        return rect.adjusted(-Rim, touching ? 0 : -Rim, Rim, Rim);
++    }
++
++    static QRectF buttonRect(const QWidget *window, int index) // 0 minimise, 1 maximise, 2 close
++    {
++        return QRectF(window->width() - 20 - (2 - index) * 21 - 13, (TitleHeight - 13) / 2.0, 13, 13);
++    }
++
++    // The pane with everything on it that does not move, kept as a picture: drawing it takes longer
++    // than a frame on a fast screen.
++    struct Pane {
++        QByteArray state;
++        QPixmap picture;
++        QPainterPath sheet;
++    };
++
++    QByteArray paneState(const QWidget *window) const
++    {
++        QByteArray state;
++        QDataStream out(&state, QIODevice::WriteOnly);
++        out << window->size() << window->devicePixelRatioF() << filled(window) << window->isActiveWindow() << window->windowTitle() << window->font() << m_hovered
++            << sheetRect(window) << tabRect(window);
++        if (const auto *bar = sheetTabs(window)) {
++            out << bar->mapTo(window, bar->tabRect(bar->currentIndex()).topLeft()) << bar->tabRect(bar->currentIndex()).size();
++        }
++        for (const auto &group : toolGroups(window)) {
++            out << group;
++        }
++        return state;
++    }
++
++    void paint(QWidget *window)
++    {
++        Pane &pane = m_panes[window];
++        if (const QByteArray state = paneState(window); state != pane.state) {
++            if (pane.state.isEmpty()) {
++                connect(window, &QObject::destroyed, this, [this, window] {
++                    m_panes.remove(window);
++                });
++            }
++            pane.state = state;
++            const qreal ratio = window->devicePixelRatioF();
++            if (pane.picture.size() != (QSizeF(window->size()) * ratio).toSize()) {
++                pane.picture = QPixmap((QSizeF(window->size()) * ratio).toSize());
++                pane.picture.setDevicePixelRatio(ratio);
++            }
++            pane.picture.fill(Qt::transparent);
++            pane.sheet = {};
++            QPainter p(&pane.picture);
++            paintPane(window, p, pane.sheet);
++        }
++        QPainter p(window);
++        p.setCompositionMode(QPainter::CompositionMode_Source);
++        p.drawPixmap(0, 0, pane.picture);
++        p.setCompositionMode(QPainter::CompositionMode_SourceOver);
++        eachPlace(window, [this, &p](const QRectF &rect, bool selected, bool hovered) {
++            if (hovered && !selected) { // at rest a place is just its icon and name on the glass
++                pill(&p, rect.adjusted(0.5, 1.5, -0.5, -1.5), 26);
++            }
++        });
++    }
++
++    void paintPane(QWidget *window, QPainter &p, QPainterPath &sheetPath) const
++    {
++        p.setRenderHint(QPainter::Antialiasing);
++        p.setFont(window->font());
++        const QRectF all = window->rect();
++        const double radius = filled(window) ? 0 : Radius;
++
++        p.setCompositionMode(QPainter::CompositionMode_Source);
++        p.fillRect(all, Qt::transparent);
++        p.setCompositionMode(QPainter::CompositionMode_SourceOver);
++        QLinearGradient tint(all.topLeft(), all.bottomLeft());
++        tint.setColorAt(0, m_skin.glassTop);
++        tint.setColorAt(0.5, m_skin.glassMiddle);
++        tint.setColorAt(1, m_skin.glassBottom);
++        p.setPen(Qt::NoPen);
++        p.setBrush(tint);
++        p.drawRoundedRect(all, radius, radius);
++        p.setBrush(QBrush(m_ripples));
++        p.drawRoundedRect(all, radius, radius);
++        QRadialGradient light(QPointF(all.width() * 0.12, 0), std::min(all.width(), 760.0));
++        light.setColorAt(0, m_skin.shine);
++        light.setColorAt(1, QColor(255, 255, 255, 0));
++        p.setBrush(light);
++        p.drawRoundedRect(all, radius, radius);
++        if (radius > 0) {
++            p.setBrush(Qt::NoBrush);
++            p.setPen(QPen(m_skin.edge, 1));
++            p.drawRoundedRect(all.adjusted(0.5, 0.5, -0.5, -0.5), radius, radius);
++        }
++
++        paintTitle(window, p);
++        paintToolGroups(window, p);
++
++        const QRectF sheet = sheetRect(window);
++        if (sheet.isEmpty()) {
++            return;
++        }
++        const QPainterPath path = outline(window, sheet, tabRect(window));
++        sheetPath = path;
++        p.setBrush(Qt::NoBrush);
++        for (int i = 11; i > 0; --i) { // the sheet lies on the glass and shades it, softly
++            p.setPen(QPen(m_skin.shade, i * i * 0.36 + 2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
++            p.drawPath(path.translated(0, 2));
++        }
++        if (isTerminal(window)) { // smoked glass; the terminal fills itself with the same colour
++            p.setCompositionMode(QPainter::CompositionMode_Source);
++            p.setPen(Qt::NoPen);
++            p.setBrush(m_skin.terminal);
++            p.drawPath(path);
++            p.setCompositionMode(QPainter::CompositionMode_SourceOver);
++            p.setBrush(Qt::NoBrush);
++            p.setPen(QPen(m_skin.sheetEdge, 1.2));
++            p.drawPath(path);
++            return;
++        }
++        QLinearGradient sand(sheet.topLeft(), sheet.bottomLeft());
++        sand.setColorAt(0, m_skin.sheetTop);
++        sand.setColorAt(1, m_skin.sheetBottom);
++        p.setPen(Qt::NoPen);
++        p.setBrush(sand);
++        p.drawPath(path);
++        // Quiet coloured light in two corners of the sheet (used by the dark skin).
++        for (const auto &[color, at] : {std::pair(m_skin.auroraA, sheet.topLeft()), std::pair(m_skin.auroraB, sheet.bottomRight())}) {
++            if (color.alpha() > 0) {
++                QRadialGradient glow(at, std::max(sheet.width(), sheet.height()) * 0.75);
++                glow.setColorAt(0, color);
++                glow.setColorAt(1, QColor(color.red(), color.green(), color.blue(), 0));
++                p.setBrush(glow);
++                p.drawPath(path);
++            }
++        }
++        p.setBrush(QBrush(m_flecks));
++        p.drawPath(path);
++        p.setBrush(Qt::NoBrush);
++        p.setPen(QPen(m_skin.sheetEdge, 1.2));
++        p.drawPath(path);
++        if (const QRectF tab = tabRect(window); !tab.isNull()) {
++            lamp(&p, QPointF(tab.left() + 12, tab.center().y()));
++        }
++    }
++
++    void paintTitle(QWidget *window, QPainter &p) const
++    {
++        const bool active = window->isActiveWindow();
++        QFont font = window->font();
++        font.setPointSizeF(font.pointSizeF() * 0.95);
++        p.setFont(font);
++        QColor titleInk = m_skin.ink;
++        titleInk.setAlpha(active ? 215 : 130);
++        p.setPen(titleInk);
++        QString title = window->windowTitle();
++        title.remove(QStringLiteral("[*]"));
++        const QRect area(110, 0, window->width() - 220, TitleHeight);
++        p.drawText(area, Qt::AlignCenter, p.fontMetrics().elidedText(title, Qt::ElideMiddle, area.width()));
++
++        for (int i = isDialog(window) ? 2 : 0; i < 3; ++i) {
++            const QRectF r = buttonRect(window, i);
++            p.setPen(Qt::NoPen);
++            p.setBrush(QColor(20, 54, 50, 26));
++            p.drawEllipse(r.adjusted(-0.5, 0.5, 0.5, 1.5));
++            QRadialGradient pearl(r.center() - QPointF(1.5, 2.5), r.width() * 0.8);
++            const bool hot = m_hovered == i;
++            QColor core = m_skin.pearl;
++            core.setAlpha(active ? 245 : 170);
++            QColor rim = m_skin.pearlRim;
++            rim.setAlpha(active ? 225 : 140);
++            pearl.setColorAt(0, core);
++            pearl.setColorAt(1, hot && i == 2 ? QColor(236, 150, 122) : hot ? QColor(120, 205, 205) : rim);
++            p.setBrush(pearl);
++            p.drawEllipse(r);
++            if (hot) {
++                p.setPen(QPen(QColor(30, 52, 50, 210), 1.3, Qt::SolidLine, Qt::RoundCap));
++                const QPointF c = r.center();
++                if (i == 0) {
++                    p.drawLine(c + QPointF(-2.6, 0), c + QPointF(2.6, 0));
++                } else if (i == 1) {
++                    p.setBrush(Qt::NoBrush);
++                    p.drawRoundedRect(QRectF(c.x() - 2.5, c.y() - 2.5, 5, 5), 1, 1);
++                } else {
++                    p.drawLine(c + QPointF(-2.2, -2.2), c + QPointF(2.2, 2.2));
++                    p.drawLine(c + QPointF(-2.2, 2.2), c + QPointF(2.2, -2.2));
++                }
++            }
++        }
++    }
++
++    bool mouse(QWidget *window, QMouseEvent *event)
++    {
++        const QPointF pos = event->position();
++        int button = -1;
++        for (int i = isDialog(window) ? 2 : 0; i < 3; ++i) {
++            if (buttonRect(window, i).adjusted(-4, -6, 4, 6).contains(pos)) {
++                button = i;
++            }
++        }
++        Qt::Edges edges;
++        if (!filled(window) && button < 0 && window->minimumSize() != window->maximumSize()) {
++            edges.setFlag(Qt::LeftEdge, pos.x() < 7);
++            edges.setFlag(Qt::RightEdge, pos.x() > window->width() - 7);
++            edges.setFlag(Qt::TopEdge, pos.y() < 5);
++            edges.setFlag(Qt::BottomEdge, pos.y() > window->height() - 7);
++        }
++        switch (event->type()) {
++        case QEvent::MouseMove:
++            if (button != m_hovered) {
++                m_hovered = button;
++                window->update(0, 0, window->width(), TitleHeight);
++            }
++            if (event->buttons() == Qt::NoButton) {
++                const bool h = edges & (Qt::LeftEdge | Qt::RightEdge);
++                const bool v = edges & (Qt::TopEdge | Qt::BottomEdge);
++                if (h && v) {
++                    const bool falling = bool(edges & Qt::LeftEdge) == bool(edges & Qt::TopEdge);
++                    window->setCursor(falling ? Qt::SizeFDiagCursor : Qt::SizeBDiagCursor);
++                } else if (h) {
++                    window->setCursor(Qt::SizeHorCursor);
++                } else if (v) {
++                    window->setCursor(Qt::SizeVerCursor);
++                } else if (window->testAttribute(Qt::WA_SetCursor)) {
++                    window->unsetCursor();
++                }
++            }
++            return false;
++        case QEvent::MouseButtonPress:
++            if (event->button() == Qt::RightButton && pos.y() < TitleHeight) {
++                titleMenu(window, event->globalPosition().toPoint());
++                return true;
++            }
++            if (event->button() != Qt::LeftButton || !window->windowHandle()) {
++                return false;
++            }
++            if (button >= 0) {
++                m_pressed = button;
++                return true;
++            }
++            if (edges) {
++                window->windowHandle()->startSystemResize(edges);
++                return true;
++            }
++            if (pos.y() < TitleHeight) {
++                window->windowHandle()->startSystemMove();
++                return true;
++            }
++            return false;
++        case QEvent::MouseButtonRelease: {
++            const int pressed = std::exchange(m_pressed, -1);
++            if (pressed < 0 || pressed != button) {
++                return false;
++            }
++            if (button == 0) {
++                window->showMinimized();
++            } else if (button == 1) {
++                window->isMaximized() ? window->showNormal() : window->showMaximized();
++            } else {
++                window->close();
++            }
++            return true;
++        }
++        case QEvent::MouseButtonDblClick:
++            if (pos.y() < TitleHeight && button < 0 && !isDialog(window)) {
++                window->isMaximized() ? window->showNormal() : window->showMaximized();
++                return true;
++            }
++            return false;
++        default:
++            return false;
++        }
++    }
++
++    static void titleMenu(QWidget *window, const QPoint &at)
++    {
++        auto *menu = new QMenu(window);
++        menu->setAttribute(Qt::WA_DeleteOnClose);
++        if (!isDialog(window)) {
++            menu->addAction(QIcon::fromTheme(QStringLiteral("window-minimize")), QObject::tr("Minimize"), window, &QWidget::showMinimized);
++            menu->addAction(QIcon::fromTheme(QStringLiteral("window-maximize")), window->isMaximized() ? QObject::tr("Restore") : QObject::tr("Maximize"), window, [window] {
++                window->isMaximized() ? window->showNormal() : window->showMaximized();
++            });
++            menu->addSeparator();
++        }
++        menu->addAction(QIcon::fromTheme(QStringLiteral("window-close")), QObject::tr("Close"), window, &QWidget::close);
++        menu->popup(at);
++    }
++
++    void updateFrame(QWidget *window)
++    {
++        auto *handle = window->windowHandle();
++        if (!handle) {
++            return;
++        }
++        if (!handle->flags().testFlag(Qt::FramelessWindowHint)) { // some apps, like Konsole, set their flags again later
++            handle->setFlag(Qt::FramelessWindowHint);
++        }
++        // Without a menu or tool bar the content comes first, and its sheet must not cover the title.
++        if (auto *main = qobject_cast<QMainWindow *>(window)) {
++            bool bars = main->menuWidget() && main->menuWidget()->isVisibleTo(main);
++            const auto toolBars = main->findChildren<QToolBar *>(QString(), Qt::FindDirectChildrenOnly);
++            for (const auto *bar : toolBars) {
++                bars |= bar->isVisibleTo(main) && main->toolBarArea(bar) == Qt::TopToolBarArea;
++            }
++            const int side = isPlayer(main) ? playerRim(main) : Side;
++            const QMargins margins(side, TitleHeight + (bars ? 0 : Rim), side, side);
++            if (main->contentsMargins() != margins) {
++                main->setContentsMargins(margins);
++            }
++        }
++        QRegion region(window->rect());
++        if (!filled(window)) {
++            QPainterPath path;
++            path.addRoundedRect(window->rect(), Radius, Radius);
++            region = QRegion(path.toFillPolygon().toPolygon());
++        }
++        KWindowEffects::enableBlurBehind(handle, true, region);
++
++        auto *shadow = window->findChild<KWindowShadow *>(QStringLiteral("_sand_shadow"));
++        if (filled(window)) {
++            delete shadow;
++        } else if (!shadow && window->isVisible()) {
++            shadow = makeShadow(window);
++            shadow->setWindow(handle);
++            shadow->create();
++        }
++    }
++
++    static KWindowShadow *makeShadow(QObject *parent)
++    {
++        constexpr int pad = 34;
++        constexpr int corner = pad + 20;
++        constexpr int size = 2 * corner + 1;
++        QImage image(size, size, QImage::Format_ARGB32_Premultiplied);
++        image.fill(Qt::transparent);
++        QPainter p(&image);
++        p.setRenderHint(QPainter::Antialiasing);
++        const QRectF body(pad, pad, size - 2 * pad, size - 2 * pad);
++        p.setPen(Qt::NoPen);
++        for (int i = pad - 8; i > 0; --i) {
++            const double t = 1.0 - double(i) / (pad - 8);
++            p.setBrush(QColor(10, 34, 32, int(1 + 9 * t * t)));
++            p.drawRoundedRect(body.adjusted(-i, -i + 8, i, i + 8), Radius + i, Radius + i);
++        }
++        p.setCompositionMode(QPainter::CompositionMode_Clear);
++        p.setBrush(Qt::black);
++        p.drawRoundedRect(body, Radius, Radius);
++        p.end();
++
++        const auto tile = [&](int x, int y, int w, int h) {
++            auto t = KWindowShadowTile::Ptr::create();
++            t->setImage(image.copy(x, y, w, h));
++            return t;
++        };
++        auto *shadow = new KWindowShadow(parent);
++        shadow->setObjectName(QStringLiteral("_sand_shadow"));
++        const int far = corner + 1;
++        shadow->setTopLeftTile(tile(0, 0, corner, corner));
++        shadow->setTopTile(tile(corner, 0, 1, corner));
++        shadow->setTopRightTile(tile(far, 0, corner, corner));
++        shadow->setRightTile(tile(far, corner, corner, 1));
++        shadow->setBottomRightTile(tile(far, far, corner, corner));
++        shadow->setBottomTile(tile(corner, far, 1, corner));
++        shadow->setBottomLeftTile(tile(0, far, corner, corner));
++        shadow->setLeftTile(tile(0, corner, corner, 1));
++        shadow->setPadding(QMargins(pad, pad, pad, pad));
++        return shadow;
++    }
++
++    QPixmap m_flecks;
++    QPixmap m_ripples;
++    GlassSkin m_skin;
++    QHash<QString, std::pair<double, QElapsedTimer>> m_disks;
++    QHash<const QWidget *, Pane> m_panes;
++    int m_rowHeight = 36;
++    int m_hovered = -1;
++    int m_pressed = -1;
++};
+diff --git a/src/output/qtwidgets/UnionStyle.cpp b/src/output/qtwidgets/UnionStyle.cpp
+index 3b6efbe..50df934 100644
+--- a/src/output/qtwidgets/UnionStyle.cpp
++++ b/src/output/qtwidgets/UnionStyle.cpp
+@@ -3,6 +3,7 @@
+ 
+ #include "UnionStyle.h"
+ #include "BackgroundDrawing.h"
++#include "GlassWindow.h"
+ #include "SharedNames.h"
+ #include "StyleUtils.h"
+ #include "elements/AbstractElement.h"
+@@ -92,6 +93,7 @@
+ #include <QStatusBar>
+ #include <QStyle>
+ #include <QStyleFactory>
++#include <QSurfaceFormat>
+ #include <QStyleOption>
+ #include <QStyleOptionFrame>
+ #include <QTabBar>
+@@ -139,6 +141,9 @@ UnionStyle::~UnionStyle() noexcept
+ 
+ void UnionStyle::drawControl(QStyle::ControlElement controlElement, const QStyleOption *option, QPainter *painter, const QWidget *widget) const
+ {
++    if (GlassWindow::self()->drawTab(controlElement, option, painter, widget, this)) {
++        return;
++    }
+     // Make lines not look completely terrible on fractional scales
+     painter->setRenderHint(QPainter::Antialiasing, true);
+     const auto hash = qHashMulti(QHashSeed::globalSeed(), EnumContext::ControlElement, controlElement, option, widget);
+@@ -268,6 +273,9 @@ UnionStyle::hitTestComplexControl(ComplexControl control, const QStyleOptionComp
+ 
+ void UnionStyle::drawPrimitive(QStyle::PrimitiveElement element, const QStyleOption *option, QPainter *painter, const QWidget *widget) const
+ {
++    if (GlassWindow::self()->drawPanel(element, option, painter, widget)) {
++        return;
++    }
+     // Make lines not look completely terrible on fractional scales
+     painter->setRenderHint(QPainter::Antialiasing, true);
+     const auto hash = qHashMulti(QHashSeed::globalSeed(), EnumContext::PrimitiveElement, element, option, widget);
+@@ -446,6 +454,10 @@ QRect UnionStyle::subControlRect(ComplexControl complexControl, const QStyleOpti
+ 
+ int UnionStyle::pixelMetric(PixelMetric metric, const QStyleOption *option, const QWidget *widget) const
+ {
++    // Docks keep clear of the sand sheet's margin.
++    if (metric == QStyle::PM_DockWidgetSeparatorExtent && widget && widget->window()->property("_sand_glass").toBool()) {
++        return GlassWindow::DockGap;
++    }
+     const auto hash = qHashMulti(QHashSeed::globalSeed(), EnumContext::PixelMetric, metric, option, widget);
+     auto cached = ElementCache::element<QStyle::PixelMetric,
+                                         QStyle::PM_ButtonMargin,
+@@ -701,6 +713,27 @@ void UnionStyle::polish(QApplication *application)
+         palette.setColor(QPalette::Window, properties->background()->color().value().toQColor());
+     }
+ 
++    // Sand Glass: a transparent tile of paper flecks next to the window image turns on glass
++    // windows, and gives dialogs the same paper.
++    if (properties->background() && properties->background()->image() && properties->background()->image()->source()) {
++        const auto folder = properties->background()->image()->source().value().parent_path();
++        const QPixmap flecks(QString::fromStdString((folder / "flecks.png").string()));
++        if (!flecks.isNull()) {
++            QPixmap paper(flecks.size());
++            paper.fill(palette.color(QPalette::Window));
++            QPainter(&paper).drawPixmap(0, 0, flecks);
++            palette.setBrush(QPalette::Window, QBrush(palette.color(QPalette::Window), paper));
++            // Every window gets an alpha channel. Setting it per window is too late for KDE apps, whose
++            // native window already exists by then, and glass on an opaque surface is just grey.
++            QSurfaceFormat format = QSurfaceFormat::defaultFormat();
++            format.setAlphaBufferSize(8);
++            QSurfaceFormat::setDefaultFormat(format);
++            GlassWindow::self()->setSkin(flecks,
++                                         QPixmap(QString::fromStdString((folder / "ripples.png").string())),
++                                         QString::fromStdString((folder / "glass.ini").string()));
++        }
++    }
++
+     application->setPalette(palette);
+ }
+ 
+@@ -709,6 +742,7 @@ void UnionStyle::polish(QWidget *widget)
+     // enable mouse over effects for all necessary widgets
+     if (widget) {
+         widget->setAttribute(Qt::WA_Hover);
++        GlassWindow::self()->polish(widget);
+         widget->setProperty(property_union_member_list, widgetToElementHierarchy(widget));
+         if (widget->inherits("QTipLabel") || widget->inherits("QComboBoxPrivateContainer")) {
+             widget->setAttribute(Qt::WA_TranslucentBackground);
+diff --git a/src/output/qtwidgets/elements/AbstractElement.cpp b/src/output/qtwidgets/elements/AbstractElement.cpp
+index 2fc4f97..070a878 100644
+--- a/src/output/qtwidgets/elements/AbstractElement.cpp
++++ b/src/output/qtwidgets/elements/AbstractElement.cpp
+@@ -302,14 +302,15 @@ void AbstractElement::drawIconAtRect(QPainter *painter, const QIcon &icon, const
+             unionIcon = icon;
+         }
+ 
+-        bool enabled = true;
+-        if (m_styleOption) {
+-            enabled = m_styleOption->state.testFlag(QStyle::State_Enabled);
++        const bool enabled = !m_styleOption || m_styleOption->state.testFlag(QStyle::State_Enabled);
++        if (!enabled && !icon.name().isEmpty()) { // disabled: the usual colour, let through less
++            unionIcon = Union::StyleRegistry::instance()->platform()->platformIcon(icon.name(), qApp->palette().color(QPalette::Active, QPalette::WindowText));
+         }
+         const qreal dpr = painter->device() ? painter->device()->devicePixelRatioF() : qApp->devicePixelRatio();
+         auto iconSize = rect.size();
+-        const QPixmap pixmap = unionIcon.pixmap(iconSize.toSize(), dpr, enabled ? QIcon::Normal : QIcon::Disabled);
++        const QPixmap pixmap = unionIcon.pixmap(iconSize.toSize(), dpr);
+         painter->save();
++        painter->setOpacity(painter->opacity() * (enabled ? 1.0 : 0.4));
+         painter->setRenderHint(QPainter::Antialiasing, true);
+         m_style->drawItemPixmap(painter, rect.toRect(), Qt::AlignCenter, pixmap);
+         painter->restore();
+@@ -329,6 +330,10 @@ void AbstractElement::drawTextAtRect(QPainter *painter, const QString &text, con
+                 textColor = unionColor.toQColor();
+             }
+         }
++        if (!enabled) { // like disabled icons: the usual colour, let through less
++            textColor = qApp->palette().color(QPalette::Active, QPalette::WindowText);
++            textColor.setAlphaF(0.45);
++        }
+         textFlags = textFlagsFromProperties(properties);
+         if (m_flags.testFlag(AbstractElementFlag::DrawMnemonics)) {
+             textFlags |= Qt::TextHideMnemonic;
+diff --git a/src/output/qtwidgets/elements/ButtonElement.cpp b/src/output/qtwidgets/elements/ButtonElement.cpp
+index 533636a..e732329 100644
+--- a/src/output/qtwidgets/elements/ButtonElement.cpp
++++ b/src/output/qtwidgets/elements/ButtonElement.cpp
+@@ -124,8 +124,7 @@ Union::Element::States ButtonElement::elementStates() const
+ {
+     auto states = AbstractElement::elementStates();
+     if (m_buttonOption) {
+-        if (m_buttonOption->features.testFlag(QStyleOptionButton::ButtonFeature::DefaultButton)
+-            || m_buttonOption->features.testFlag(QStyleOptionButton::ButtonFeature::AutoDefaultButton)) {
++        if (m_buttonOption->features.testFlag(QStyleOptionButton::ButtonFeature::DefaultButton)) {
+             states.setFlag(Union::Element::State::Highlighted, true);
+         }
+     }
+diff --git a/src/output/qtwidgets/elements/ComboBoxElement.cpp b/src/output/qtwidgets/elements/ComboBoxElement.cpp
+index a1d1e0c..6ace2d9 100644
+--- a/src/output/qtwidgets/elements/ComboBoxElement.cpp
++++ b/src/output/qtwidgets/elements/ComboBoxElement.cpp
+@@ -58,7 +58,10 @@ void ComboBoxElement::draw(QPainter *painter, DrawEnums enums) const
+     case QStyle::CE_ComboBoxLabel:
+         drawIcon(painter);
+         if (!isEditable()) {
+-            drawText(painter);
++            // The inset would otherwise push the label below the middle of the button.
++            QRectF rect = m_layoutMap[ElementString::Text].rect;
++            rect.moveCenter(QPointF(rect.center().x(), QRectF(m_comboBoxOption->rect).center().y()));
++            drawTextAtRect(painter, m_text, rect, m_backgroundProperties);
+         }
+         break;
+     }
+@@ -119,11 +122,12 @@ QRectF ComboBoxElement::subControlRect(QStyle::SubControl subControl) const
+     }
+     case QStyle::SC_ComboBoxEditField: {
+         QRectF rect = m_comboBoxOption->rect.marginsRemoved(borderSize().toMargins());
+-        rect.setWidth(rect.width() - subControlRect(QStyle::SC_ComboBoxArrow).width());
+-        // When drawing the text editor, it has padding of its own.
+-        // Remove our own padding and rely on the text editor padding.
+-        auto paddingAdjustment = padding().left() + (hasIcon() ? spacing() : 0);
+-        rect.moveLeft(m_layoutMap[ElementString::Text].rect.left() - paddingAdjustment - m_layoutMap[ElementString::Icon].rect.width());
++        // The text editor has a little padding of its own. QComboBox itself moves the
++        // editor past the icon, by the icon's width and 4 pixels.
++        constexpr int editorPadding = 2;
++        const auto start = hasIcon() ? m_layoutMap[ElementString::Icon].rect.left() + spacing() - 4 : m_layoutMap[ElementString::Text].rect.left();
++        rect.setRight(m_layoutMap[ElementString::Indicator].rect.left() - spacing());
++        rect.setLeft(start - editorPadding);
+         return m_style->visualRect(m_comboBoxOption->direction, m_comboBoxOption->rect, rect.toRect());
+     }
+     default:
+diff --git a/src/output/qtwidgets/elements/ToolButtonElement.cpp b/src/output/qtwidgets/elements/ToolButtonElement.cpp
+index 17aa6c0..301a22b 100644
+--- a/src/output/qtwidgets/elements/ToolButtonElement.cpp
++++ b/src/output/qtwidgets/elements/ToolButtonElement.cpp
+@@ -3,6 +3,7 @@
+ 
+ #include "ToolButtonElement.h"
+ #include "SharedNames.h"
++#include "../GlassWindow.h"
+ #include "UnionStyle.h"
+ #include <QApplication>
+ #include <QDebug>
+@@ -38,7 +39,7 @@ void ToolButtonElement::update()
+     m_hasArrows = m_toolButtonOption->features.testFlag(QStyleOptionToolButton::Arrow) && m_toolButtonOption->toolButtonStyle != Qt::ToolButtonTextOnly;
+     m_hasIcon = !m_toolButtonOption->icon.isNull() && m_toolButtonOption->toolButtonStyle != Qt::ToolButtonTextOnly;
+     m_hasText = !m_toolButtonOption->text.isEmpty() && m_toolButtonOption->toolButtonStyle != Qt::ToolButtonIconOnly;
+-    setIcon(m_toolButtonOption->icon);
++    setIcon(GlassWindow::self()->readable(m_toolButtonOption->icon));
+     setText(m_toolButtonOption->text);
+     updateSubElementList();
+     layout();
+@@ -174,7 +175,7 @@ void ToolButtonElement::drawIcon(QPainter *painter) const
+ 
+ void ToolButtonElement::drawIndicator(QPainter *painter) const
+ {
+-    if (!m_hasIndicator) {
++    if (!m_hasIndicator || arrowStyle() == ArrowStyle::InlineArrow) { // no arrow for menus that need a long press
+         return;
+     }
+     auto rect = subControlRect(QStyle::SC_ToolButtonMenu);

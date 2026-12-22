@@ -1,0 +1,101 @@
+#!/usr/bin/env bash
+# Save and restore the whole KDE look.  kde-look save|restore NAME · kde-look list
+# Restoring never deletes: whatever it replaces is moved to looks/_replaced-<time>/.
+# Left alone on purpose: monitor layout, keyboard shortcuts, app data.
+set -euo pipefail
+LOOKS="$HOME/backups/looks"
+FIREFOX=$(awk -F= '/^\[Install/{i=1} i&&/^Default=/{print $2; exit}' "$HOME/.mozilla/firefox/profiles.ini" 2>/dev/null || true)
+ITEMS=(
+  .config/kdeglobals .config/kwinrc .config/kwinrulesrc .config/breezerc
+  .config/auroraerc .config/plasmarc .config/plasmashellrc .config/kcminputrc
+  .config/plasma-org.kde.plasma.desktop-appletsrc .config/kscreenlockerrc
+  .config/ksplashrc .config/konsolerc .config/dolphinrc .config/Trolltech.conf
+  .config/gtkrc .config/gtkrc-2.0 .gtkrc-2.0 .config/kdedefaults .config/Kvantum
+  .config/fontconfig .config/xsettingsd
+  .config/gtk-3.0/settings.ini .config/gtk-3.0/gtk.css .config/gtk-3.0/colors.css
+  .config/gtk-3.0/window_decorations.css .config/gtk-3.0/assets
+  .config/gtk-4.0/settings.ini .config/gtk-4.0/gtk.css .config/gtk-4.0/colors.css
+  .config/gtk-4.0/window_decorations.css .config/gtk-4.0/assets
+  .local/share/konsole .local/share/color-schemes .local/share/aurorae
+  .local/share/plasma/desktoptheme .local/share/plasma/look-and-feel
+  .config/plasma-workspace/env/sand-glass.sh .config/autostart/sand-glass-ok.desktop
+  .config/kwriterc .config/katerc .config/vesktop/settings/quickCss.css
+  ".mozilla/firefox/${FIREFOX:-none}"/user.js
+  ".mozilla/firefox/${FIREFOX:-none}"/chrome/userChrome.css
+  ".mozilla/firefox/${FIREFOX:-none}"/chrome/userContent.css
+  .config/mpv/script-opts/modernz.conf .config/VSCodium/User/settings.json .config/Code/User/settings.json
+)
+WALLPAPERS=(.wallpapers/greenlive.mp4 .wallpapers/greenlive.png)
+say(){ echo "$*"; [ -n "${KDE_LOOK_OFFLINE:-}" ] || notify-send -a "KDE look" "KDE look" "$*" 2>/dev/null || true; }
+copy(){ mkdir -p "$(dirname "$2")"; cp -a "$1" "$2"; }
+
+cmd=${1:-}; name=${2:-}
+case "$cmd" in
+  list) ls "$LOOKS"; exit;;
+  save|restore) [[ "$name" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || { echo "Bad or missing name"; exit 2; };;
+  *) echo "usage: kde-look save|restore NAME | list"; exit 2;;
+esac
+dir="$LOOKS/$name"
+
+if [ "$cmd" = save ]; then
+  [ ! -e "$dir" ] || { echo "'$name' already exists, pick another name"; exit 1; }
+  mkdir -p "$dir/home"
+  for i in "${ITEMS[@]}"; do
+    if [ -e "$HOME/$i" ]; then copy "$HOME/$i" "$dir/home/$i"; echo "$i" >> "$dir/present"
+    else echo "$i" >> "$dir/absent"; fi
+  done
+  grep -m1 '^Application Style=' "$HOME/.config/digikamrc" > "$dir/digikam-style" 2>/dev/null || rm -f "$dir/digikam-style"
+  for w in "${WALLPAPERS[@]}"; do [ ! -e "$HOME/$w" ] || copy "$HOME/$w" "$dir/home/$w"; done
+  (cd "$dir/home" && find . -type f -print0 | sort -z | xargs -0 sha256sum) > "$dir/SHA256SUMS"
+  say "Saved the current look as '$name'."
+  exit
+fi
+
+[ -f "$dir/SHA256SUMS" ] || { say "No saved look called '$name'."; exit 1; }
+(cd "$dir/home" && sha256sum --quiet -c "$dir/SHA256SUMS") || { say "Saved look '$name' is damaged. Nothing was changed."; exit 1; }
+
+old="$LOOKS/_replaced-$(date +%Y%m%d-%H%M%S)"; mkdir -p "$old"
+if [ -z "${KDE_LOOK_OFFLINE:-}" ]; then
+  trap 'systemctl --user start plasma-plasmashell.service' EXIT
+  systemctl --user stop plasma-plasmashell.service
+fi
+for i in "${ITEMS[@]}"; do
+  if [ -e "$HOME/$i" ]; then mkdir -p "$old/$(dirname "$i")"; mv "$HOME/$i" "$old/$i"; fi
+  if [ -e "$dir/home/$i" ]; then copy "$dir/home/$i" "$HOME/$i"; fi
+done
+for w in "${WALLPAPERS[@]}"; do
+  if [ ! -e "$HOME/$w" ] && [ -e "$dir/home/$w" ]; then copy "$dir/home/$w" "$HOME/$w"; fi
+done
+# digiKam keeps its own widget style next to its other settings, so only that line goes back.
+if [ -f "$HOME/.config/digikamrc" ] && [ -f "$dir/digikam-style" ]; then
+  sed -i "s|^Application Style=.*|$(cat "$dir/digikam-style")|" "$HOME/.config/digikamrc"
+fi
+# Obsidian and Claude Code: only the theme goes, their other settings stay.
+if ! grep -qs '^Exec=.*sand-glass' "$HOME/.config/autostart/sand-glass-ok.desktop"; then python3 -I - <<'P' || true
+import json, pathlib
+home = pathlib.Path.home()
+def edit(path, change):
+    if path.exists():
+        data = json.loads(path.read_text()); before = dict(data); change(data)
+        if data != before: path.write_text(json.dumps(data, indent=2) + "\n")
+def obsidian(d):
+    if d.get("cssTheme") == "Sand Glass Night": d.pop("cssTheme"); d.pop("theme", None)
+def claude(d):
+    if d.get("theme") == "custom:sand-glass-night": d["theme"] = "dark"
+vaults = home / ".config/obsidian/obsidian.json"
+for v in (json.loads(vaults.read_text()).get("vaults", {}).values() if vaults.exists() else []): edit(pathlib.Path(v["path"], ".obsidian/appearance.json"), obsidian)
+edit(home / ".claude/settings.json", claude)
+for name in ("tray", "trayUnread"): (home / ".config/vesktop/userAssets" / name).unlink(missing_ok=True)
+for name in ("btop/btop.conf", "cava/config", "fastfetch/config.jsonc", "yazi/theme.toml", "lazygit/config.yml"):  # terminal apps: what was there before comes back
+    now = home / ".config" / name; before = now.with_name(now.name + ".before-sand-glass")
+    if before.exists() or before.is_symlink(): before.replace(now)
+    elif now.exists(): now.rename(now.with_name(now.name + ".sand-glass"))
+P
+fi
+if [ -z "${KDE_LOOK_OFFLINE:-}" ]; then
+  qdbus6 org.kde.KWin /KWin reconfigure >/dev/null 2>&1 || true
+  for t in 0 2 4; do   # palette, widget style, icons
+    dbus-send --session --type=signal /KGlobalSettings org.kde.KGlobalSettings.notifyChange int32:$t int32:0 || true
+  done
+fi
+say "'$name' is back. Reopen any app that still looks off, or log out and in."

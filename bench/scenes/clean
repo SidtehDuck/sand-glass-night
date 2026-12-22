@@ -1,0 +1,4 @@
+SIZE=11.5 term fetch zsh -f -c 'printf "\033[?25l"; fastfetch; sleep 99'
+SIZE=12 term bars cava
+sleep 4
+place "fetch:[1090,250,680,430], bars:[1090,700,680,200]"

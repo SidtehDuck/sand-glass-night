@@ -1,0 +1,16 @@
+[General]
+Days Meta Infos=30
+Save Meta Infos=true
+Show Full Path in Title=false
+Show Menu Bar=false
+Show Status Bar=true
+Show Tab Bar=true
+Show Url Nav Bar=false
+
+[KTextEditor Renderer]
+Auto Color Theme Selection=false
+Color Theme=Sand Glass
+
+[MainWindow]
+800x800 screen: XPosition=2
+800x800 screen: YPosition=2
