@@ -115,10 +115,10 @@ index f749d90..48e585a 100644
                      QBitmap mask = QBitmap::fromImage(loadedImage.createAlphaMask());
 diff --git a/src/output/qtwidgets/GlassWindow.h b/src/output/qtwidgets/GlassWindow.h
 new file mode 100644
-index 0000000..ba25848
+index 0000000..67c8eb9
 --- /dev/null
 +++ b/src/output/qtwidgets/GlassWindow.h
-@@ -0,0 +1,1392 @@
+@@ -0,0 +1,1391 @@
 +// SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only
 +// Sand Glass main windows: one pane of blurred glass (title bar included) with the
 +// central widget on an opaque sand sheet. The current place in a KFilePlacesView
@@ -373,12 +373,6 @@ index 0000000..ba25848
 +            widget->setContentsMargins(16, 6, 16, 0);
 +        } else if (widget->inherits("ControlsWidget")) {
 +            widget->setContentsMargins(12, 2, 16, 10);
-+        } else if (widget->inherits("TimeLabel")) {
-+            QPalette clear = widget->palette();
-+            for (const auto role : {QPalette::Window, QPalette::Base, QPalette::Button}) {
-+                clear.setColor(role, Qt::transparent);
-+            }
-+            widget->setPalette(clear);
 +        } else if (auto *button = qobject_cast<QToolButton *>(widget); button && !button->property("_sand_big").toBool()) {
 +            for (auto *parent = button->parentWidget(); parent; parent = parent->parentWidget()) {
 +                if (parent->inherits("ControlsWidget")) {
@@ -496,7 +490,12 @@ index 0000000..ba25848
 +        if (event->type() == QEvent::Paint && object->isWidgetType() && isVlc() && !m_flecks.isNull() && object->inherits("TimeLabel")) {
 +            const auto *label = qobject_cast<QLabel *>(object); // only the time, without the dark box VLC puts behind it
 +            if (label && qobject_cast<QMainWindow *>(label->window())) {
-+                QPainter p(static_cast<QWidget *>(object));
++                auto *widget = static_cast<QWidget *>(object);
++                if (widget->testAttribute(Qt::WA_StyledBackground)) { // VLC's stylesheet for it fills it before this event comes
++                    widget->setAttribute(Qt::WA_StyledBackground, false);
++                    widget->update();
++                }
++                QPainter p(widget);
 +                p.setPen(m_skin.sheetInk);
 +                p.drawText(label->rect(), Qt::AlignCenter, label->text());
 +                return true;
