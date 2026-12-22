@@ -115,10 +115,10 @@ index f749d90..48e585a 100644
                      QBitmap mask = QBitmap::fromImage(loadedImage.createAlphaMask());
 diff --git a/src/output/qtwidgets/GlassWindow.h b/src/output/qtwidgets/GlassWindow.h
 new file mode 100644
-index 0000000..67c8eb9
+index 0000000..81c83e7
 --- /dev/null
 +++ b/src/output/qtwidgets/GlassWindow.h
-@@ -0,0 +1,1391 @@
+@@ -0,0 +1,1483 @@
 +// SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only
 +// Sand Glass main windows: one pane of blurred glass (title bar included) with the
 +// central widget on an opaque sand sheet. The current place in a KFilePlacesView
@@ -139,6 +139,7 @@ index 0000000..67c8eb9
 +#include <QMenuBar>
 +#include <QMouseEvent>
 +#include <QStyleOption>
++#include <QPaintEngine>
 +#include <QPainter>
 +#include <QPainterPath>
 +#include <QPointer>
@@ -418,6 +419,84 @@ index 0000000..67c8eb9
 +        painter->restore();
 +    }
 +
++    // VLC keeps the chapters of a film to itself, and shows them only under the mouse, as small upright lines on its seek bar.
++    // So let it draw the bar for the mouse, onto this instead of the screen, and note where those lines are.
++    class ChapterFinder : public QPaintDevice
++    {
++        struct Engine : QPaintEngine {
++            QList<double> at;
++            Engine() : QPaintEngine(AllFeatures) { }
++            bool begin(QPaintDevice *) override { return true; }
++            bool end() override { return true; }
++            void updateState(const QPaintEngineState &) override { }
++            void drawPath(const QPainterPath &) override { }
++            void drawPolygon(const QPointF *, int, PolygonDrawMode) override { }
++            void drawPixmap(const QRectF &, const QPixmap &, const QRectF &) override { }
++            void drawLines(const QLineF *lines, int count) override
++            {
++                for (int i = 0; i < count; ++i) {
++                    if (lines[i].x1() == lines[i].x2()) {
++                        at.append(lines[i].x1());
++                    }
++                }
++            }
++            Type type() const override { return User; }
++        };
++        mutable Engine m_engine;
++        QSize m_size;
++
++    public:
++        explicit ChapterFinder(const QSize &size) : m_size(size) { }
++        QPaintEngine *paintEngine() const override { return &m_engine; }
++        int metric(PaintDeviceMetric what) const override
++        {
++            switch (what) {
++            case PdmWidth: return m_size.width();
++            case PdmHeight: return m_size.height();
++            case PdmDepth: return 32;
++            case PdmDpiX: case PdmDpiY: case PdmPhysicalDpiX: case PdmPhysicalDpiY: return 96;
++            default: return QPaintDevice::metric(what);
++            }
++        }
++
++        // Where the chapters start, as parts of the film's length.
++        static QVariantList of(QWidget *slider)
++        {
++            ChapterFinder finder(slider->size());
++            const bool under = slider->testAttribute(Qt::WA_UnderMouse);
++            slider->setAttribute(Qt::WA_UnderMouse);
++            slider->setProperty("_sand_look", true);
++            slider->render(&finder, QPoint(), QRegion(), QWidget::RenderFlags());
++            slider->setProperty("_sand_look", false);
++            slider->setAttribute(Qt::WA_UnderMouse, under);
++            QVariantList parts;
++            const double knob = slider->minimumHeight(); // VLC leaves half its knob free at either end
++            for (const double x : std::as_const(finder.m_engine.at)) {
++                const double part = (x - std::floor(knob / 2)) / std::max(1.0, slider->width() - knob);
++                if (part > 0.004 && part < 0.996) { // the first one starts with the film
++                    parts.append(part);
++                }
++            }
++            return parts;
++        }
++    };
++
++    // Not while it is being drawn, and not more than once a second: VLC draws the bar all the time while it plays.
++    static void lookForChapters(QWidget *slider)
++    {
++        const qint64 now = QDateTime::currentMSecsSinceEpoch();
++        if (now - slider->property("_sand_looked").toLongLong() < 1000) {
++            return;
++        }
++        slider->setProperty("_sand_looked", now);
++        QTimer::singleShot(0, slider, [slider] {
++            if (const auto parts = ChapterFinder::of(slider); parts != slider->property("_sand_chapters").toList()) {
++                slider->setProperty("_sand_chapters", parts);
++                slider->update();
++            }
++        });
++    }
++
 +    // VLC paints its two sliders by itself, with fixed colours. Here they are the groove and the pearl of the other sliders.
 +    bool paintVlcSlider(QWidget *widget)
 +    {
@@ -426,7 +505,7 @@ index 0000000..67c8eb9
 +            return false;
 +        }
 +        const auto *slider = qobject_cast<const QAbstractSlider *>(widget);
-+        if (!slider || slider->orientation() != Qt::Horizontal) {
++        if (!slider || slider->orientation() != Qt::Horizontal || widget->property("_sand_look").toBool()) {
 +            return false;
 +        }
 +        QPainter p(widget);
@@ -434,6 +513,18 @@ index 0000000..67c8eb9
 +        p.setPen(Qt::NoPen);
 +        const double pad = volume ? 4 : 6, middle = widget->height() / 2.0;
 +        const QRectF groove(pad, middle - 2.5, widget->width() - 2 * pad, 5);
++        if (!volume) { // a chapter is a small gap in the bar, with a little light in it so that it shows in the dark part too
++            lookForChapters(widget);
++            QRegion bar(widget->rect());
++            QColor light = m_skin.sheetInk;
++            light.setAlpha(70);
++            for (const auto &part : widget->property("_sand_chapters").toList()) {
++                const int x = qRound(groove.left() + groove.width() * part.toDouble()) - 1;
++                p.fillRect(QRectF(x, groove.top(), 2, groove.height()), part.toDouble() > slider->sliderPosition() / double(std::max(1, slider->maximum())) ? light : Qt::transparent);
++                bar -= QRect(x, 0, 2, widget->height());
++            }
++            p.setClipRegion(bar);
++        }
 +        p.setBrush(QColor(2, 12, 13, 130));
 +        p.drawRoundedRect(groove, 2.5, 2.5);
 +        const double span = slider->maximum() - slider->minimum();
@@ -453,6 +544,7 @@ index 0000000..67c8eb9
 +        p.setBrush(water);
 +        p.drawRoundedRect(done, 2.5, 2.5);
 +        if (volume || widget->underMouse() || slider->isSliderDown()) {
++            p.setClipping(false);
 +            const QRectF knob(done.right() - 5, middle - 5, 10, 10);
 +            QRadialGradient pearl(knob.center() - QPointF(1, 1.8), 8);
 +            pearl.setColorAt(0, m_skin.pearl);
