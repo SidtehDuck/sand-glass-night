@@ -148,6 +148,7 @@ PlasmaExtras.PlasmoidHeading {
 
                 PlasmaExtras.SearchField {
                     id: searchField
+                    placeholderTextColor: Qt.alpha(Kirigami.Theme.textColor, 0.72)
                     Layout.alignment: Qt.AlignLeft | Qt.AlignVCenter
                     Layout.fillWidth: true
                     Layout.leftMargin: kickoff.backgroundMetrics.leftPadding

@@ -5,6 +5,8 @@ skin=sand-glass; conf=config
 [ "$1" = --dark ] && { skin=sand-glass-night; conf=config-night; shift; }
 mkdir -p "$here/preview-data/union/styles"; ln -sfn ../data/icons "$here/preview-data/icons"; ln -sfn ../data/org.kde.syntax-highlighting "$here/preview-data/org.kde.syntax-highlighting"
 for s in sand-glass:style sand-glass-night:style-night; do ln -sfn "../../../${s#*:}" "$here/preview-data/union/styles/${s%%:*}"; done
+mkdir -p "$here/$conf/fontconfig" # the font too, wherever this folder lies
+echo "<?xml version=\"1.0\"?><!DOCTYPE fontconfig SYSTEM \"fonts.dtd\"><fontconfig><dir>$here/fonts</dir></fontconfig>" > "$here/$conf/fontconfig/fonts.conf"
 export XDG_DATA_DIRS="$here/data:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
 export XDG_DATA_HOME="$here/preview-data" # the project's own style and icons, not the installed copy
 export QT_PLUGIN_PATH="$here/plugins${QT_PLUGIN_PATH:+:$QT_PLUGIN_PATH}" XDG_CONFIG_HOME="$here/$conf" \

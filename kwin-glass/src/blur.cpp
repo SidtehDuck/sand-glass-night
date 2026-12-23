@@ -451,6 +451,7 @@ void SandGlassEffect::slotWindowAdded(EffectWindow *w)
     connect(w, &EffectWindow::windowOpacityChanged, this, &SandGlassEffect::changedEverywhere);
     connect(w, &EffectWindow::minimizedChanged, this, &SandGlassEffect::changedEverywhere);
     connect(w, &EffectWindow::windowHiddenChanged, this, &SandGlassEffect::changedEverywhere);
+    connect(w, &EffectWindow::windowFullScreenChanged, this, &SandGlassEffect::updateBlurRegion); // the size changes before the state does
     if (wantsGlass(w)) {
         connect(w, &EffectWindow::windowFrameGeometryChanged, this, [this, w] {
             updateBlurRegion(w);

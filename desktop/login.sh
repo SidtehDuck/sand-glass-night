@@ -5,9 +5,16 @@ _sg_state=$HOME/.local/state/sand-glass
 if [ -x "$_sg/switch" ]; then
     mkdir -p "$_sg_state"
     if [ -e "$_sg_state/starting" ]; then
-        "$_sg/switch" safe "the last login did not finish"
-        rm -f "$_sg_state/starting"
-        [ -e "$_sg_state/drew-on-nvidia" ] && mv "$_sg_state/drew-on-nvidia" "$_sg_state/no-nvidia" # may have been the reason
+        # Once can be a power cut. Twice in a row on the NVIDIA card: the card may be the reason, so it is left out from then on.
+        if [ -e "$_sg_state/drew-on-nvidia" ] && [ -e "$_sg_state/nvidia-failed" ]; then
+            echo "two failed logins" > "$_sg_state/no-nvidia"
+            rm -f "$_sg_state/nvidia-failed"
+            "$_sg/switch" safe "two logins in a row did not finish. The NVIDIA card is not used for the desktop any more; ./install allows it again"
+        else
+            [ -e "$_sg_state/drew-on-nvidia" ] && touch "$_sg_state/nvidia-failed"
+            "$_sg/switch" safe "the last login did not finish. The next one tries Sand Glass again"
+        fi
+        rm -f "$_sg_state/starting" "$_sg_state/drew-on-nvidia"
     elif [ "$(kwin_wayland --version 2>/dev/null | awk '{print $2}')" != "$(cat "$_sg/built-for")" ] || ! ls /usr/lib/libUnion.so."$(cat "$_sg/built-for")" /usr/lib64/libUnion.so."$(cat "$_sg/built-for")" /usr/lib/*/libUnion.so."$(cat "$_sg/built-for")" 2>/dev/null | grep -q .; then
         "$_sg/switch" safe "Plasma was updated, the theme needs a rebuild"
     elif ! "$_sg/switch" on; then

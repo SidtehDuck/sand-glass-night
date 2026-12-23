@@ -1,58 +1,68 @@
 #!/usr/bin/python3 -I
 """desktop/apps : give VS Code, VSCodium, Obsidian, Claude Code, mpv and the terminal apps their Sand Glass styles. They show when the app is opened next.
 Other settings in the same files stay. Obsidian: every vault it knows."""
-import json, pathlib, re, shutil, subprocess
+import json, pathlib, re, shutil, subprocess, sys
 HERE = pathlib.Path(__file__).resolve().parent; HOME = pathlib.Path.home()
+sys.dont_write_bytecode = True; sys.path.insert(0, str(HERE))
+from keep import attempt, put, replace
 
 def set_keys(path, **keys):
-    data = json.loads(path.read_text()) if path.exists() and path.read_text().strip() else {}  # stops on comments rather than losing them
+    try:
+        data = json.loads(path.read_text()) if path.exists() and path.read_text().strip() else {}
+    except ValueError:  # comments are allowed there; better to stop than to lose them
+        raise ValueError(f"{path} has comments or is not plain JSON. Set it by hand: " + ", ".join(f'"{k.replace("__", ".")}": "{v}"' for k, v in keys.items())) from None
     data |= {k.replace("__", "."): v for k, v in keys.items()}
-    path.parent.mkdir(parents=True, exist_ok=True); path.write_text(json.dumps(data, indent=2) + "\n")
+    path.parent.mkdir(parents=True, exist_ok=True); replace(path, json.dumps(data, indent=2) + "\n")
 
-for command, folder in (("code", "Code"), ("codium", "VSCodium")):
-    if shutil.which(command):
-        subprocess.run([command, "--install-extension", str(HERE / "vscode/sand-glass-night.vsix"), "--force"], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        set_keys(HOME / ".config" / folder / "User/settings.json", workbench__colorTheme="Sand Glass Night")
-known = HOME / ".config/obsidian/obsidian.json"
-for v in (json.loads(known.read_text()).get("vaults", {}).values() if known.exists() else []):
-    vault = pathlib.Path(v["path"], ".obsidian")
-    if not vault.is_dir():
-        continue
-    shutil.copytree(HERE / "obsidian/Sand Glass Night", vault / "themes/Sand Glass Night", dirs_exist_ok=True)
-    set_keys(vault / "appearance.json", theme="obsidian", cssTheme="Sand Glass Night")
-vesktop = HOME / ".config/vesktop"  # its tray icon; the look itself comes with the login
-if vesktop.is_dir():
-    (vesktop / "userAssets").mkdir(exist_ok=True)
-    for name in ("tray", "trayUnread"): shutil.copy(HERE / "vesktop" / name, vesktop / "userAssets" / name)
-claude = HOME / ".claude"  # Claude Code
-if claude.is_dir():
-    (claude / "themes").mkdir(exist_ok=True); shutil.copy(HERE / "claude-code/sand-glass-night.json", claude / "themes/sand-glass-night.json")
-    set_keys(claude / "settings.json", theme="custom:sand-glass-night")
-mpv = HOME / ".config/mpv/script-opts"
-if (HOME / ".config/mpv/scripts/modernz.lua").exists():  # colours for the ModernZ controls
-    mpv.mkdir(exist_ok=True)
-    shutil.copy(HERE / "mpv/modernz.conf", mpv / "modernz.conf")
+def code(command, folder):
+    done = subprocess.run([command, "--install-extension", str(HERE / "vscode/sand-glass-night.vsix"), "--force"], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+    if done.returncode:
+        raise RuntimeError("its theme could not be installed: " + (done.stderr.strip().splitlines() or ["no reason given"])[-1])
+    set_keys(HOME / ".config" / folder / "User/settings.json", workbench__colorTheme="Sand Glass Night")
+
+def vault(path):
+    if path.is_dir():
+        shutil.copytree(HERE / "obsidian/Sand Glass Night", path / "themes/Sand Glass Night", dirs_exist_ok=True)
+        set_keys(path / "appearance.json", theme="obsidian", cssTheme="Sand Glass Night")
+
+def obsidian():
+    known = HOME / ".config/obsidian/obsidian.json"
+    for v in (json.loads(known.read_text()).get("vaults", {}).values() if known.exists() else []):
+        attempt("Obsidian vault " + v["path"], vault, pathlib.Path(v["path"], ".obsidian"))
+
+def vesktop():  # its tray icon; the look itself comes with the login
+    if (HOME / ".config/vesktop").is_dir():
+        for name in ("tray", "trayUnread"): put(HERE / "vesktop" / name, HOME / ".config/vesktop/userAssets" / name)
+
+def claude():  # Claude Code
+    if (HOME / ".claude").is_dir():
+        put(HERE / "claude-code/sand-glass-night.json", HOME / ".claude/themes/sand-glass-night.json")
+        set_keys(HOME / ".claude/settings.json", theme="custom:sand-glass-night")
+
+def mpv():  # colours for the ModernZ controls
+    if (HOME / ".config/mpv/scripts/modernz.lua").exists():
+        put(HERE / "mpv/modernz.conf", HOME / ".config/mpv/script-opts/modernz.conf")
 
 # Terminal apps. A config of the user's that would be replaced is kept next to it as *.before-sand-glass; `kde-look restore` puts it back.
-TUI = HERE / "tui"
-def place(name, always=True):
-    to = HOME / ".config" / name; keep = to.with_name(to.name + ".before-sand-glass")
-    if to.is_symlink() or (to.exists() and to.read_bytes() != (TUI / name).read_bytes()):  # never write through a link
-        if not always: return
-        if keep.exists() or keep.is_symlink(): to.unlink()  # an earlier version of ours
-        else: to.rename(keep)
-    to.parent.mkdir(parents=True, exist_ok=True); shutil.copy(TUI / name, to)
-if shutil.which("btop"):
+def place(*names):
+    for name in names: put(HERE / "tui" / name, HOME / ".config" / name)
+
+def btop():
     place("btop/themes/sand-glass-night.theme"); conf = HOME / ".config/btop/btop.conf"
     if conf.exists():
         keep = conf.with_name("btop.conf.before-sand-glass")
         if not keep.exists() and "sand-glass" not in conf.read_text(): shutil.copy(conf, keep)
-        conf.write_text(re.sub(r"(?m)^color_theme = .*$", 'color_theme = "sand-glass-night"', re.sub(r"(?m)^theme_background = .*$", "theme_background = false", conf.read_text())))
+        replace(conf, re.sub(r"(?m)^color_theme = .*$", 'color_theme = "sand-glass-night"', re.sub(r"(?m)^theme_background = .*$", "theme_background = false", conf.read_text())))
     else: conf.write_text('color_theme = "sand-glass-night"\ntheme_background = false\n')
-if shutil.which("cava"): place("cava/config")
-if shutil.which("fastfetch"): place("fastfetch/duck.txt"); place("fastfetch/config.jsonc")
-if shutil.which("nvim"):
+
+def nvim():
     place("nvim/colors/sand-glass-night.lua")
-    if not (HOME / ".config/nvim/init.vim").exists(): place("nvim/init.lua", always=False)  # someone's own setup stays: `:colorscheme sand-glass-night`
-if shutil.which("yazi"): place("yazi/theme.toml")
-if shutil.which("lazygit"): place("lazygit/config.yml")
+    if not any((HOME / ".config/nvim" / name).exists() for name in ("init.vim", "init.lua")): place("nvim/init.lua")  # someone's own setup stays: `:colorscheme sand-glass-night`
+
+for command, folder in (("code", "Code"), ("codium", "VSCodium")):
+    if shutil.which(command): attempt(folder, code, command, folder)
+for name, step in (("Obsidian", obsidian), ("Vesktop's tray icon", vesktop), ("Claude Code", claude), ("mpv", mpv)):
+    attempt(name, step)
+for name, step in (("btop", btop), ("cava", lambda: place("cava/config")), ("fastfetch", lambda: place("fastfetch/duck.txt", "fastfetch/config.jsonc")),
+                   ("nvim", nvim), ("yazi", lambda: place("yazi/theme.toml")), ("lazygit", lambda: place("lazygit/config.yml"))):
+    if shutil.which(name): attempt(name, step)

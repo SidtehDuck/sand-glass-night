@@ -40,7 +40,9 @@ esac
 dir="$LOOKS/$name"
 
 if [ "$cmd" = save ]; then
-  [ ! -e "$dir" ] || { echo "'$name' already exists, pick another name"; exit 1; }
+  [ ! -f "$dir/SHA256SUMS" ] || { echo "'$name' already exists, pick another name"; exit 1; }
+  if [ -e "$dir" ]; then mv "$dir" "$LOOKS/_unfinished-$name-$(date +%Y%m%d-%H%M%S)"; fi
+  final=$dir; dir="$LOOKS/_saving-$name"; rm -rf "$dir"  # gets its real name when it is complete
   mkdir -p "$dir/home"
   for i in "${ITEMS[@]}"; do
     if [ -e "$HOME/$i" ]; then copy "$HOME/$i" "$dir/home/$i"; echo "$i" >> "$dir/present"
@@ -49,6 +51,7 @@ if [ "$cmd" = save ]; then
   grep -m1 '^Application Style=' "$HOME/.config/digikamrc" > "$dir/digikam-style" 2>/dev/null || rm -f "$dir/digikam-style"
   for w in "${WALLPAPERS[@]}"; do [ ! -e "$HOME/$w" ] || copy "$HOME/$w" "$dir/home/$w"; done
   (cd "$dir/home" && find . -type f -print0 | sort -z | xargs -0 sha256sum) > "$dir/SHA256SUMS"
+  mv "$dir" "$final"
   say "Saved the current look as '$name'."
   exit
 fi
@@ -87,7 +90,10 @@ def claude(d):
 vaults = home / ".config/obsidian/obsidian.json"
 for v in (json.loads(vaults.read_text()).get("vaults", {}).values() if vaults.exists() else []): edit(pathlib.Path(v["path"], ".obsidian/appearance.json"), obsidian)
 edit(home / ".claude/settings.json", claude)
-for name in ("tray", "trayUnread"): (home / ".config/vesktop/userAssets" / name).unlink(missing_ok=True)
+for name in ("tray", "trayUnread"):
+    now = home / ".config/vesktop/userAssets" / name; before = now.with_name(name + ".before-sand-glass")
+    if before.exists(): before.replace(now)
+    else: now.unlink(missing_ok=True)
 for name in ("btop/btop.conf", "cava/config", "fastfetch/config.jsonc", "yazi/theme.toml", "lazygit/config.yml"):  # terminal apps: what was there before comes back
     now = home / ".config" / name; before = now.with_name(now.name + ".before-sand-glass")
     if before.exists() or before.is_symlink(): before.replace(now)

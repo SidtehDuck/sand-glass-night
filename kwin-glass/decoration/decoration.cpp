@@ -9,6 +9,7 @@
 #include <KPluginFactory>
 #include <QPainter>
 #include <QPainterPath>
+#include <algorithm>
 
 using namespace KDecoration3;
 
@@ -85,6 +86,7 @@ public:
 
     bool init() override
     {
+        m_left = new DecorationButtonGroup(DecorationButtonGroup::Position::Left, this, &Pearl::create);
         m_buttons = new DecorationButtonGroup(DecorationButtonGroup::Position::Right, this, &Pearl::create);
         auto *w = window();
         connect(w, &DecoratedWindow::widthChanged, this, [this] { layout(); });
@@ -111,8 +113,8 @@ public:
         p->save();
         p->setRenderHint(QPainter::Antialiasing);
         QLinearGradient glass(0, 0, 0, bar.height());
-        glass.setColorAt(0, QColor(18, 56, 59, 150));
-        glass.setColorAt(1, QColor(12, 39, 43, 172));
+        glass.setColorAt(0, QColor(13, 44, 47, 200));
+        glass.setColorAt(1, QColor(12, 39, 43, 196));
         p->fillPath(path, glass);
         if (r > 0) {
             p->setClipPath(path);
@@ -123,10 +125,13 @@ public:
         }
         QFont font = settings()->font();
         p->setFont(font);
-        p->setPen(QColor(220, 235, 232, w->isActive() ? 215 : 120));
-        const QRectF text = bar.adjusted(90, 0, -90, 0);
-        p->drawText(text, Qt::AlignCenter, QFontMetricsF(font).elidedText(w->caption(), Qt::ElideMiddle, text.width()));
+        const qreal side = std::max(90.0, std::max(m_left->geometry().width(), m_buttons->geometry().width()) + 27);
+        const QRectF text = bar.adjusted(side, 0, -side, 0);
+        const QString title = QFontMetricsF(font).elidedText(w->caption(), Qt::ElideMiddle, text.width());
+        p->setPen(QColor(220, 235, 232, w->isActive() ? 240 : 200));
+        p->drawText(text, Qt::AlignCenter, title);
         p->restore();
+        m_left->paint(p, bar);
         m_buttons->paint(p, bar);
     }
 
@@ -140,6 +145,8 @@ private:
         setTitleBar(QRectF(0, 0, w->width(), Height));
         setBorderRadius(maximized ? BorderRadius() : BorderRadius(Radius, Radius, 6, 6));
         setOpaque(false);
+        m_left->setSpacing(0);
+        m_left->setPos(QPointF(14, 0));
         m_buttons->setSpacing(0);
         m_buttons->setPos(QPointF(w->width() - m_buttons->geometry().width() - 14, 0));
         QPainterPath path;
@@ -179,6 +186,7 @@ private:
         return s;
     }
 
+    DecorationButtonGroup *m_left = nullptr;
     DecorationButtonGroup *m_buttons = nullptr;
 };
 

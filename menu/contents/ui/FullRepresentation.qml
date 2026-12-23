@@ -30,6 +30,16 @@ EmptyPage {
     bottomPadding: -kickoff.backgroundMetrics.bottomPadding
     readonly property var appletInterface: kickoff
 
+    // Names and categories lie on the glass itself: a shade keeps them readable over a white window.
+    leftInset: leftPadding
+    rightInset: rightPadding
+    topInset: -kickoff.backgroundMetrics.topPadding
+    bottomInset: bottomPadding
+    background: Rectangle {
+        radius: 19
+        color: Qt.rgba(0.015, 0.085, 0.095, 0.56)
+    }
+
     Layout.minimumWidth: implicitWidth
     Layout.minimumHeight: {
         const stackView = normalPage.contentItem as HorizontalStackView

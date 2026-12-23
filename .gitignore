@@ -1,6 +1,8 @@
 # built
 /build/union/
 /build/union.new/
+/build/union.old-*/
+/build/union.from
 /build/out/
 /kwin-glass/out/
 /kwin-glass/deps/
@@ -12,6 +14,7 @@ __pycache__/
 # what apps leave behind in the preview
 /preview-data/
 /config*/session/
+/config*/fontconfig/
 /config/katevirc
 # not ours to share, or only notes
 /test/reference.png

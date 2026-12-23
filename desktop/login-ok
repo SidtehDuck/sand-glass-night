@@ -1,8 +1,20 @@
 #!/bin/sh
 # Started with the desktop: after a moment, tell login.sh that this login worked.
 state=$HOME/.local/state/sand-glass
+answers() { dbus-send --session --print-reply --reply-timeout=4000 --dest="$1" / org.freedesktop.DBus.Peer.Ping >/dev/null 2>&1; }
+crashes() { systemctl --user show -p NRestarts --value plasma-plasmashell.service plasma-kwin_wayland.service 2>/dev/null | tr '\n' ' '; }
 sleep "${1:-12}"
+# Worked = the desktop and KWin answer, and neither was restarted after a crash in the last seconds. If that never
+# happens, the mark stays and the next login is plain Breeze.
+tries=0; fine=
+while [ $tries -lt 12 ]; do
+    before=$(crashes); sleep "${2:-5}"
+    if answers org.kde.plasmashell && answers org.kde.KWin && [ "$before" = "$(crashes)" ]; then fine=1; break; fi
+    tries=$((tries + 1))
+done
+[ -n "$fine" ] || exit 0
 rm -f "$state/starting"
+if [ -e "$state/drew-on-nvidia" ]; then rm -f "$state/nvidia-failed"; fi
 if grep -q '^safe' "$state/status" 2>/dev/null; then
     notify-send -a "Sand Glass" "Sand Glass is off" "$(cat "$state/status")"
 fi

@@ -10,7 +10,9 @@ union=; for f in /usr/lib/libUnion.so."$version" /usr/lib64/libUnion.so."$versio
 [ "$version" = "$(cat "$here/plugins/built-for" 2>/dev/null)" ] || { echo "The plugins are not built for Plasma $version yet: run ./build.sh first."; exit 1; }
 
 mkdir -p "$home/.local/bin"; cp "$here"/desktop/{kde-look,sg-rescue} "$home/.local/bin/"; chmod +x "$home/.local/bin"/{kde-look,sg-rescue}
-if [ ! -d "$lib" ] && [ ! -d "$home/backups/looks/before-sand-glass" ]; then HOME=$home KDE_LOOK_OFFLINE=1 "$here/desktop/kde-look" save before-sand-glass; fi
+if [ ! -d "$lib" ] && [ ! -f "$home/backups/looks/before-sand-glass/SHA256SUMS" ]; then
+  HOME=$home KDE_LOOK_OFFLINE=1 "$here/desktop/kde-look" save before-sand-glass || { echo "The look you have now could not be saved, see above. Nothing was installed."; exit 1; }
+fi
 # Firefox's new tab carries a blurred still of the wallpaper as its glass.
 wall=${1:-}; [ -n "$wall" ] || for w in "$home/.local/lib/sand-glass/wallpaper" "$home/.wallpapers/greenlive.png" "$here/wallpaper/greenlive.png"; do [ -f "$w" ] && { wall=$w; break; }; done
 python3 "$here/desktop/make_newtab.py" "$wall"
@@ -18,7 +20,7 @@ python3 "$here/desktop/make_newtab.py" "$wall"
 rm -rf "$lib.new"; mkdir -p "$lib.new/plugins" "$lib.new/apps"
 cp -r "$here/plugins/styles" "$here"/kwin-glass/out/bin/{kwin,org.kde.kdecoration3} "$lib.new/plugins/"
 cp -r "$here"/desktop/{firefox,vesktop} "$lib.new/apps/"
-cp "$here"/desktop/{switch,login-ok} "$here/SandGlassNight.colors" "$lib.new/"; chmod +x "$lib.new"/{switch,login-ok}
+cp "$here"/desktop/{switch,login-ok,keep.py} "$here/SandGlassNight.colors" "$lib.new/"; chmod +x "$lib.new"/{switch,login-ok}
 echo "$version" > "$lib.new/built-for"; cp "$wall" "$lib.new/wallpaper"
 fox=$home/.mozilla/firefox; [ -f "$fox/profiles.ini" ] || fox=$home/.config/mozilla/firefox # Firefox itself looks there in this order
 [ -f "$fox/profiles.ini" ] && awk -F= '/^\[Install/{i=1} i&&/^Default=/{print $2; exit}' "$fox/profiles.ini" | sed "s|^|$fox/|" > "$lib.new/firefox-profile"
@@ -38,7 +40,8 @@ cp "$here"/data/org.kde.syntax-highlighting/themes/* "$share/org.kde.syntax-high
 cp "$here/desktop/konsole/SandGlassNight.colorscheme" "$share/konsole/"
 fc-cache "$share/fonts" >/dev/null 2>&1 || true
 
-rm -f "$home/.local/state/sand-glass"/{apps-done,starting}
+rm -f "$home/.local/state/sand-glass"/{apps-done,starting,nvidia-failed}
+grep -qs "two failed logins" "$home/.local/state/sand-glass/no-nvidia" && rm "$home/.local/state/sand-glass/no-nvidia" # set by login.sh; one set by hand stays
 cat > "$conf/autostart/sand-glass-ok.desktop" <<E
 [Desktop Entry]
 Type=Application

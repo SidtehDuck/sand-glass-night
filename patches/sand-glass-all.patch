@@ -115,10 +115,10 @@ index f749d90..48e585a 100644
                      QBitmap mask = QBitmap::fromImage(loadedImage.createAlphaMask());
 diff --git a/src/output/qtwidgets/GlassWindow.h b/src/output/qtwidgets/GlassWindow.h
 new file mode 100644
-index 0000000..81c83e7
+index 0000000..c306f74
 --- /dev/null
 +++ b/src/output/qtwidgets/GlassWindow.h
-@@ -0,0 +1,1483 @@
+@@ -0,0 +1,1565 @@
 +// SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only
 +// Sand Glass main windows: one pane of blurred glass (title bar included) with the
 +// central widget on an opaque sand sheet. The current place in a KFilePlacesView
@@ -210,6 +210,10 @@ index 0000000..81c83e7
 +    {
 +        if (m_flecks.isNull()) {
 +            return;
++        }
++        if (isDialog(widget) && widget->isWindow() && !widget->layout() && widget->findChild<QWidget *>(QString(), Qt::FindDirectChildrenOnly)
++            && !widget->property("_sand_glass").toBool()) {
++            widget->setProperty("_sand_plain", true); // it places its contents itself, from the very corner: KWin gives it a title bar
 +        }
 +        if (isPane(widget)) {
 +            addWindow(widget);
@@ -835,10 +839,16 @@ index 0000000..81c83e7
 +        return window->isMaximized() || window->isFullScreen();
 +    }
 +
++    // Full screen is only the content: no title, no buttons, no rim. VLC's film has its own rules.
++    static bool bare(const QWidget *window)
++    {
++        return window->isFullScreen() && !isPlayer(window);
++    }
++
 +    static bool isPane(const QWidget *widget)
 +    {
 +        const auto type = widget->windowType();
-+        return (qobject_cast<const QMainWindow *>(widget) || qobject_cast<const QDialog *>(widget)) && widget->isWindow() && !widget->inherits("QWizard") // wizards lay out their own full-size pages
++        return (qobject_cast<const QMainWindow *>(widget) || qobject_cast<const QDialog *>(widget)) && widget->isWindow() && !widget->property("_sand_plain").toBool() && !widget->inherits("QWizard") // wizards lay out their own full-size pages
 +            && (type == Qt::Window || type == Qt::Dialog || type == Qt::Sheet);
 +    }
 +
@@ -1196,12 +1206,18 @@ index 0000000..81c83e7
 +        return tab.isNull() ? path : path.united(sheetPath(sheet, tab));
 +    }
 +
++    // So large that the round corners and the edge of the sheet lie outside the window.
++    static QRectF beyond(const QRectF &rect)
++    {
++        return rect.adjusted(-SheetRadius, -SheetRadius, SheetRadius, SheetRadius);
++    }
++
 +    // The sand sheet: the central widget (or a dialog's contents) and a margin around it.
 +    static QRectF sheetRect(const QWidget *window)
 +    {
 +        const auto *main = qobject_cast<const QMainWindow *>(window);
 +        if (!main) {
-+            return QRectF(window->contentsRect()).adjusted(-Rim, -2, Rim, Rim);
++            return bare(window) ? beyond(window->rect()) : QRectF(window->contentsRect()).adjusted(-Rim, -2, Rim, Rim);
 +        }
 +        const auto *central = main->centralWidget();
 +        if (!central || !central->isVisible()) {
@@ -1224,7 +1240,14 @@ index 0000000..81c83e7
 +        const bool touching = menu && menu->isVisible() && central->y() - menu->geometry().bottom() < Rim;
 +        if (const auto *bar = sheetTabs(window)) {
 +            rect.setTop(bar->mapTo(window, QPoint(0, bar->height())).y());
-+            return rect.adjusted(-Rim, 0, Rim, Rim);
++            return bare(window) ? rect.adjusted(-SheetRadius, 0, SheetRadius, SheetRadius) : rect.adjusted(-Rim, 0, Rim, Rim);
++        }
++        if (bare(window)) {
++            QRectF sheet = beyond(rect);
++            if (rect.top() > 0) { // a menu or tool bar is still above it
++                sheet.setTop(rect.top() - (touching ? 0 : Rim));
++            }
++            return sheet;
 +        }
 +        return rect.adjusted(-Rim, touching ? 0 : -Rim, Rim, Rim);
 +    }
@@ -1246,7 +1269,7 @@ index 0000000..81c83e7
 +    {
 +        QByteArray state;
 +        QDataStream out(&state, QIODevice::WriteOnly);
-+        out << window->size() << window->devicePixelRatioF() << filled(window) << window->isActiveWindow() << window->windowTitle() << window->font() << m_hovered
++        out << window->size() << window->devicePixelRatioF() << filled(window) << bare(window) << window->isActiveWindow() << window->windowTitle() << window->font() << m_hovered
 +            << sheetRect(window) << tabRect(window);
 +        if (const auto *bar = sheetTabs(window)) {
 +            out << bar->mapTo(window, bar->tabRect(bar->currentIndex()).topLeft()) << bar->tabRect(bar->currentIndex()).size();
@@ -1318,7 +1341,21 @@ index 0000000..81c83e7
 +            p.drawRoundedRect(all.adjusted(0.5, 0.5, -0.5, -0.5), radius, radius);
 +        }
 +
-+        paintTitle(window, p);
++        if (!bare(window)) {
++            if (m_skin.ink.lightness() > 128) { // light letters: over a white window they need darker glass behind them
++                QLinearGradient dusk(0, 0, 0, TitleHeight + 30);
++                dusk.setColorAt(0, QColor(3, 17, 19, 128));
++                dusk.setColorAt(0.5, QColor(3, 17, 19, 124));
++                dusk.setColorAt(1, QColor(3, 17, 19, 0));
++                p.setPen(Qt::NoPen);
++                p.setBrush(dusk);
++                p.save();
++                p.setClipRect(QRectF(0, 0, all.width(), TitleHeight + 30));
++                p.drawRoundedRect(all, radius, radius);
++                p.restore();
++            }
++            paintTitle(window, p);
++        }
 +        paintToolGroups(window, p);
 +
 +        const QRectF sheet = sheetRect(window);
@@ -1376,12 +1413,14 @@ index 0000000..81c83e7
 +        font.setPointSizeF(font.pointSizeF() * 0.95);
 +        p.setFont(font);
 +        QColor titleInk = m_skin.ink;
-+        titleInk.setAlpha(active ? 215 : 130);
-+        p.setPen(titleInk);
++        titleInk.setAlpha(active ? 240 : 200);
 +        QString title = window->windowTitle();
 +        title.remove(QStringLiteral("[*]"));
-+        const QRect area(110, 0, window->width() - 220, TitleHeight);
-+        p.drawText(area, Qt::AlignCenter, p.fontMetrics().elidedText(title, Qt::ElideMiddle, area.width()));
++        const int side = isDialog(window) ? 48 : 110;
++        const QRect area(side, 0, window->width() - 2 * side, TitleHeight);
++        title = p.fontMetrics().elidedText(title, Qt::ElideMiddle, area.width());
++        p.setPen(titleInk);
++        p.drawText(area, Qt::AlignCenter, title);
 +
 +        for (int i = isDialog(window) ? 2 : 0; i < 3; ++i) {
 +            const QRectF r = buttonRect(window, i);
@@ -1416,6 +1455,13 @@ index 0000000..81c83e7
 +
 +    bool mouse(QWidget *window, QMouseEvent *event)
 +    {
++        if (bare(window)) {
++            m_hovered = -1;
++            if (window->testAttribute(Qt::WA_SetCursor)) { // from the window's edge, just before
++                window->unsetCursor();
++            }
++            return false;
++        }
 +        const QPointF pos = event->position();
 +        int button = -1;
 +        for (int i = isDialog(window) ? 2 : 0; i < 3; ++i) {
@@ -1529,10 +1575,15 @@ index 0000000..81c83e7
 +                bars |= bar->isVisibleTo(main) && main->toolBarArea(bar) == Qt::TopToolBarArea;
 +            }
 +            const int side = isPlayer(main) ? playerRim(main) : Side;
-+            const QMargins margins(side, TitleHeight + (bars ? 0 : Rim), side, side);
++            const QMargins margins = bare(main) ? QMargins() : QMargins(side, TitleHeight + (bars ? 0 : Rim), side, side);
 +            if (main->contentsMargins() != margins) {
 +                main->setContentsMargins(margins);
 +            }
++        } else if (const QMargins margins = bare(window) ? QMargins() : QMargins(Side, TitleHeight, Side, Side); window->contentsMargins() != margins) {
++            window->setContentsMargins(margins);
++        }
++        if (!bare(window)) {
++            makeRoom(window);
 +        }
 +        QRegion region(window->rect());
 +        if (!filled(window)) {
@@ -1549,6 +1600,37 @@ index 0000000..81c83e7
 +            shadow = makeShadow(window);
 +            shadow->setWindow(handle);
 +            shadow->create();
++        }
++    }
++
++    // A dialog of a fixed size was measured without our title and rim. If its contents no longer fit, it grows by those.
++    static void makeRoom(QWidget *window)
++    {
++        const auto *layout = window->layout();
++        if (!isDialog(window) || !layout || layout->sizeConstraint() == QLayout::SetFixedSize) {
++            return;
++        }
++        const QSize least = window->minimumSize(), most = window->maximumSize(), grown = window->property("_sand_grown").toSize();
++        QSize need = layout->totalMinimumSize();
++        if (layout->hasHeightForWidth()) {
++            need.setHeight(std::max(need.height(), layout->totalMinimumHeightForWidth(window->width())));
++        }
++        QSize size = least;
++        if (least.width() == most.width() && least.width() < need.width() && least.width() != grown.width()) {
++            size.rwidth() += 2 * Side;
++        }
++        if (least.height() == most.height() && least.height() < need.height() && least.height() != grown.height()) {
++            size.rheight() += TitleHeight + Side;
++        }
++        if (size == least) {
++            return;
++        }
++        window->setProperty("_sand_grown", QSize(size.width() != least.width() ? size.width() : grown.width(), size.height() != least.height() ? size.height() : grown.height()));
++        if (size.width() != least.width()) {
++            window->setFixedWidth(size.width());
++        }
++        if (size.height() != least.height()) {
++            window->setFixedHeight(size.height());
 +        }
 +    }
 +

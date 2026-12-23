@@ -18,8 +18,9 @@ def vgrad(name, stops, h=64, w=8):
     png(name, u8(np.repeat(ramp((np.arange(h) + .5) / h, stops)[:, None], w, 1)))
 def teal(name, lift=0, n=64):
     y, x = np.mgrid[0:n, 0:n] / (n - 1)
-    a = ramp(y + .24 * x, [(0, (142, 194, 150, 255)), (.15, (110, 185, 163, 255)), (.3, (84, 179, 175, 255)), (.45, (70, 176, 182, 255)),
-                           (.75, (68, 167, 179, 255)), (1.0, (65, 146, 169, 255)), (1.24, (62, 122, 160, 255))])
+    # Bright only at the top edge: white letters lie on the middle and need 4.5:1 there (the mockup's own teal gives 2.6:1).
+    a = ramp(y + .24 * x, [(0, (122, 180, 142, 255)), (.12, (78, 152, 140, 255)), (.26, (42, 124, 128, 255)), (.45, (36, 118, 128, 255)),
+                           (.75, (36, 114, 127, 255)), (1.0, (36, 102, 124, 255)), (1.24, (36, 88, 118, 255))])
     a[..., :3] += lift
     png(name, u8(a))
 SPECKS = float(os.environ.get("SG_SPECKS", .35))   # how much of the sparse dark grains: 1 = as the mockup, 0 = only the fine even grain. 1 looked like dust on big empty panels
@@ -68,6 +69,6 @@ if __name__ == "__main__":
     vgrad("pearl.png",       [(0, (255, 255, 252, 255)), (.5, (250, 246, 238, 255)), (1, (232, 224, 208, 255))])
     vgrad("cream-hover.png", [(0, c("ffffff")), (.5, c("fffcf7")), (1, c("f8f2e8"))])
     vgrad("cream-press.png", [(0, c("e6dbc9")), (.3, c("ede4d6")), (1, c("f3ecdf"))])
-    teal("teal.png"); teal("teal-hover.png", 10); teal("teal-press.png", -14)
+    teal("teal.png"); teal("teal-hover.png", 6); teal("teal-press.png", -14)
     vgrad("field.png", [(0, c("ddd0ba")), (.16, c("efe6d8")), (.4, c("fbf8f1")), (1, c("fdfbf6"))])
     vgrad("groove.png", [(0, c("cfc0a8")), (.3, c("e0d5c3")), (1, c("f1e9dc"))])
