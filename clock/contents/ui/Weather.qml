@@ -8,11 +8,14 @@ QtObject {
     property var place: null
     property double fetched: 0
     property double asked: 0
-    readonly property bool fahrenheit: Qt.locale().measurementSystem === Locale.ImperialUSSystem
+    property int degrees: 0             // 0 as the region has it, 1 Celsius, 2 Fahrenheit
+    readonly property bool fahrenheit: degrees ? degrees === 2 : Qt.locale().measurementSystem === Locale.ImperialUSSystem
 
     // a new city is asked for once the typing stops
     property Timer settle: Timer { interval: 800; onTriggered: weather.tick() }
-    onCityChanged: { place = null; now = null; fetched = asked = 0; settle.restart() }
+    onCityChanged: { place = null; again() }
+    onFahrenheitChanged: again()
+    function again() { now = null; fetched = asked = 0; settle.restart() }
 
     function get(url, done) {
         const r = new XMLHttpRequest, wanted = city

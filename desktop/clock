@@ -1,13 +1,37 @@
 #!/bin/bash
-# desktop/clock [CITY | "LATITUDE, LONGITUDE"] : put the glass clock on the wallpaper of the main screen, with the weather of that place.
-# Move, resize or remove it like any widget: right click on the desktop, Enter Edit Mode. The place can be changed in its settings.
+# desktop/clock [CITY | "LATITUDE, LONGITUDE"] [--screen laptop|all|NAME] [--remove]
+# Put the glass clock on the wallpaper, with the weather of that place. Without --screen it goes on the main screen.
+# --screen laptop shows it on the built-in screen only, --screen DP-1 only there, --screen all on every one.
+# Plasma hands desktops from screen to screen as monitors come and go, so --screen places it on all of them and the clock hides where it is not wanted.
+# Everything else is in its settings: right click on it. Enter Edit Mode to move or resize it.
+usage() { echo 'desktop/clock [CITY | "LATITUDE, LONGITUDE"] [--screen laptop|all|NAME] [--remove]'; exit "$1"; }
+place= screen= remove=false
+while [ $# -gt 0 ]; do case $1 in
+  --screen) [ -n "$2" ] || usage 1; screen=$2; shift 2 ;;
+  --remove) remove=true; shift ;;
+  -h|--help) usage 0 ;;
+  --*) usage 1 ;;
+  *) place=$1; shift ;;
+esac; done
 qdbus=$(command -v qdbus6 || command -v qdbus-qt6 || command -v qdbus) || { echo "qdbus6 is missing"; exit 1; }
-city=$(python3 -c 'import json, sys; print(json.dumps(sys.argv[1]))' "${1:-}")
+text() { python3 -c 'import json, sys; print(json.dumps(sys.argv[1]))' "$1"; }
 "$qdbus" org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript '
-const d = desktops().find(d => d.screen == 0), city = '"$city"';
-if (!d) { print("There is no desktop to put it on.") } else {
-  let w = d.widgets("org.sandglass.clock")[0]; const there = !!w;
-  if (!w) { const s = screenGeometry(d.screen); w = d.addWidget("org.sandglass.clock", Math.round(s.width * .78 - 130 * s.height / 1080), Math.round(s.height * .145), Math.round(s.height * .24), Math.round(s.height * .39)) }
-  if (city) { w.currentConfigGroup = ["General"]; w.writeConfig("city", city) }
-  print(there ? (city ? "The city is changed." : "The clock is there already.") : "The clock is on the desktop.");
-}'
+const place = '"$(text "$place")"', screen = '"$(text "$screen")"', id = "org.sandglass.clock";
+const all = desktops().filter(d => d.screen >= 0), on = '$remove' ? [] : all.filter(d => screen || d.screen == 0);
+let gone = 0, added = 0, settings = null;
+if ('$remove') desktops().forEach(d => d.widgets(id).forEach(w => { w.remove(); gone++ }));
+all.forEach(d => { const w = d.widgets(id)[0]; if (w && !settings) { settings = {}; w.currentConfigGroup = ["General"]; w.configKeys.forEach(k => settings[k] = w.readConfig(k)) } });
+on.forEach(d => {
+  let w = d.widgets(id)[0];
+  if (!w) {
+    const s = screenGeometry(d.screen); added++;
+    w = d.addWidget(id, Math.round(s.width * .78 - 130 * s.height / 1080), Math.round(s.height * .145), Math.round(s.height * .24), Math.round(s.height * .39));
+    w.currentConfigGroup = ["General"];
+    for (const k in settings || {}) w.writeConfig(k, settings[k]); // the same clock on every screen
+  }
+  w.currentConfigGroup = ["General"];
+  if (place) w.writeConfig("city", place);
+  if (screen) w.writeConfig("screen", screen == "all" ? "" : screen);
+});
+print('$remove' ? (gone ? "The clock is gone." : "There was no clock.") : !on.length ? "There is no desktop to put it on." : added ? "The clock is on the desktop." : place || screen ? "The clock is changed." : "The clock is there already.");
+'

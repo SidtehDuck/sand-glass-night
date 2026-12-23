@@ -69,7 +69,7 @@ Item {
         Column { width: parent.width; spacing: 9 * face.unit
             Digits { text: face.hours }
             Digits { text: face.minutes } }
-        Label { text: face.date; anchors.horizontalCenter: parent.horizontalCenter }
+        Label { text: face.date; visible: text !== ""; anchors.horizontalCenter: parent.horizontalCenter }
         Row {
             visible: face.weather !== null; anchors.horizontalCenter: parent.horizontalCenter; spacing: 7 * face.unit
             Glyph { name: face.weather?.glyph ?? "cloud"; color: face.ink; opacity: .92; size: 18 * face.unit; anchors.verticalCenter: parent.verticalCenter }

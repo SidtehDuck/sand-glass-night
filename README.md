@@ -8,7 +8,7 @@ Glass windows with refraction, tabs that flow into the page, pearls for knobs an
 
 Left: Plasma as it comes. Right: the same windows with this.
 
-![Desktop](docs/clean.png)
+![Desktop, with the optional clock](docs/clean.png)
 ![Terminal apps](docs/terminals.png)
 ![Dolphin and System Settings](docs/apps.png)
 ![Start menu](docs/menu.png)
@@ -49,9 +49,13 @@ Then, if you like:
 ```sh
 desktop/taskbar                      # the short centred task bar, as a new panel
 desktop/clock "London"               # a glass clock on the wallpaper: time, date, weather, load
+desktop/clock --screen laptop        # only on the laptop's own screen; or DP-1 and the like, or all
+desktop/clock --remove               # and away again
 desktop/login-screen                 # the login screen (SDDM with Breeze), asks for sudo
 ```
-The clock takes a city or `"latitude, longitude"` and asks [Open-Meteo](https://open-meteo.com) for the weather there (CC BY 4.0); without a place it shows none and sends nothing. The two lines at its lower edge are processor and memory, with numbers under the pointer.
+The clock is not there unless you add it. Right click on it for its settings: screen, 12 or 24 hours, date, weather, load, how clear the glass is, dark text. In Edit Mode it can be moved and resized. Plasma keeps a desktop per screen, so after connecting a new monitor run the `--screen` line once more.
+
+It takes a city or `"latitude, longitude"` and asks [Open-Meteo](https://open-meteo.com) for the weather there (CC BY 4.0); without a place it shows none and sends nothing. The two lines at its lower edge are processor and memory, with numbers under the pointer.
 
 The desktop wallpaper is set by hand: `wallpaper/greenlive.png`, or `greenlive.mp4` with a video wallpaper plugin such as Smart Video Wallpaper Reborn. All colours were taken from it.
 

@@ -1,4 +1,9 @@
+/usr/bin/ksystemstats & sleep 1
+"$root/desktop/clock" London
 SIZE=11.5 term fetch zsh -f -c 'printf "\033[?25l"; fastfetch; sleep 99'
-SIZE=12 term bars cava
+# the bars listen to made-up sound, whatever plays in the real session
+mkfifo "$work/sound"; { cat "$HOME/.config/cava/config"; printf '[input]\nmethod = fifo\nsource = %s\nsample_rate = 44100\nsample_bits = 16\n' "$work/sound"; } > "$work/cava"
+ffmpeg -v quiet -y -re -f lavfi -i "anoisesrc=color=brown:amplitude=.6:sample_rate=44100,tremolo=f=3:d=.7" -t 90 -f s16le -ac 2 "$work/sound" </dev/null &
+SIZE=12 term bars cava -p "$work/cava"
 sleep 4
-place "fetch:[1090,250,680,430], bars:[1090,700,680,200]"
+place "fetch:[690,190,694,364], bars:[690,574,917,190]"

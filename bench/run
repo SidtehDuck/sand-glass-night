@@ -2,7 +2,7 @@
 # bench/run OUT.png WALLPAPER [--] COMMAND... : show COMMAND in a hidden, throwaway KWin and take a picture.
 # Own config folder, own bus, no services: it cannot touch the real session's settings.
 # GLASS=1 uses the Sand Glass blur and title bar, WAIT=seconds before the picture, W= H= size, SIDE='command' runs just before it,
-# XWAYLAND=1 for X11 programs such as VLC, CONFIG=folder starts from a copy of that config folder.
+# SCREENS=2 for more than one, XWAYLAND=1 for X11 programs such as VLC, CONFIG=folder starts from a copy of that config folder.
 here=$(dirname "$(readlink -f "$0")"); out=$1; wall=$2; shift 2; [ "$1" = -- ] && shift
 box=$(mktemp -d); mkdir -p "$box/config" "$box/cache"; trap 'rm -rf "$box"' EXIT
 [ -n "$CONFIG" ] && cp -r "$CONFIG/." "$box/config/"
@@ -20,4 +20,4 @@ $( [ -n "$SIDE" ] && echo "$SIDE; sleep 1" )
 IN
 chmod +x "$box/session"
 env -u WAYLAND_DISPLAY -u DISPLAY ${GLASS:+QT_PLUGIN_PATH="$here/../kwin-glass/out/bin"} XDG_CONFIG_HOME="$box/config" XDG_CACHE_HOME="$box/cache" KWIN_SCREENSHOT_NO_PERMISSION_CHECKS=1 QT_FORCE_STDERR_LOGGING=1 \
- timeout -k 2 ${LIMIT:-18} dbus-run-session --config-file="$here/bus.conf" -- kwin_wayland --virtual --no-lockscreen --no-global-shortcuts ${XWAYLAND:+--xwayland} --width ${W:-1400} --height ${H:-900} --socket sandbench-$$ --exit-with-session "$box/session"
+ timeout -k 2 ${LIMIT:-18} dbus-run-session --config-file="$here/bus.conf" -- kwin_wayland --virtual --no-lockscreen --no-global-shortcuts ${XWAYLAND:+--xwayland} ${SCREENS:+--output-count $SCREENS} --width ${W:-1400} --height ${H:-900} --socket sandbench-$$ --exit-with-session "$box/session"
