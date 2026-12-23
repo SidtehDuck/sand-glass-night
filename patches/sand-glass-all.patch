@@ -115,10 +115,10 @@ index f749d90..48e585a 100644
                      QBitmap mask = QBitmap::fromImage(loadedImage.createAlphaMask());
 diff --git a/src/output/qtwidgets/GlassWindow.h b/src/output/qtwidgets/GlassWindow.h
 new file mode 100644
-index 0000000..c306f74
+index 0000000..edb43f7
 --- /dev/null
 +++ b/src/output/qtwidgets/GlassWindow.h
-@@ -0,0 +1,1565 @@
+@@ -0,0 +1,1603 @@
 +// SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only
 +// Sand Glass main windows: one pane of blurred glass (title bar included) with the
 +// central widget on an opaque sand sheet. The current place in a KFilePlacesView
@@ -157,6 +157,8 @@ index 0000000..c306f74
 +#include <QIcon>
 +#include <QLabel>
 +#include <QStorageInfo>
++#include <thread>
++#include <utility>
 +#include <QToolBar>
 +#include <QToolButton>
 +#include <QWindow>
@@ -378,6 +380,11 @@ index 0000000..c306f74
 +            widget->setContentsMargins(16, 6, 16, 0);
 +        } else if (widget->inherits("ControlsWidget")) {
 +            widget->setContentsMargins(12, 2, 16, 10);
++        } else if (widget->inherits("SoundWidget") && widget->layout()) { // VLC puts the loudness at the bottom of the row, which our buttons made higher
++            for (int i = 0; i < widget->layout()->count(); ++i) {
++                widget->layout()->itemAt(i)->setAlignment(Qt::AlignVCenter);
++            }
++            widget->layout()->invalidate();
 +        } else if (auto *button = qobject_cast<QToolButton *>(widget); button && !button->property("_sand_big").toBool()) {
 +            for (auto *parent = button->parentWidget(); parent; parent = parent->parentWidget()) {
 +                if (parent->inherits("ControlsWidget")) {
@@ -619,6 +626,12 @@ index 0000000..c306f74
 +            }
 +            return false;
 +        }
++        if (!window->isWindow()) { // a dialog that was put into another window as a page: that window has the frame
++            if (window->contentsMargins() == QMargins(Side, TitleHeight, Side, Side)) {
++                window->setContentsMargins(QMargins());
++            }
++            return false;
++        }
 +        switch (event->type()) {
 +        case QEvent::Show:
 +        case QEvent::Resize:
@@ -687,6 +700,31 @@ index 0000000..c306f74
 +        painter->restore();
 +    }
 +
++    struct Disk {
++        double used = -1;
++        QElapsedTimer age;
++        bool asked = false;
++    };
++
++    // A network disk can take for ever to answer, so somebody else waits for it. The thread is on its own: it must not keep the app from closing.
++    void askDisk(const QString &path, const QWidget *view)
++    {
++        std::thread([this, path, view = QPointer<QWidget>(const_cast<QWidget *>(view))] {
++            const QStorageInfo info(path);
++            const double used = info.isValid() && info.isReady() && info.bytesTotal() > 0 ? 1.0 - double(info.bytesAvailable()) / info.bytesTotal() : -1;
++            if (auto *app = QCoreApplication::instance()) {
++                QMetaObject::invokeMethod(app, [this, path, used, view] {
++                    Disk &disk = m_disks[path];
++                    disk.asked = false;
++                    disk.age.start();
++                    if (std::exchange(disk.used, used) != used && view) {
++                        view->update();
++                    }
++                }, Qt::QueuedConnection);
++            }
++        }).detach();
++    }
++
 +    // How full a disk is: a glass tube, cold to warm, with some air between it and the name.
 +    // KFilePlacesView's own bar is made clear in addPlaces().
 +    void drawCapacity(QPainter *painter, const QStyleOptionViewItem *item, const QWidget *target)
@@ -704,12 +742,12 @@ index 0000000..c306f74
 +        if (path.isEmpty()) {
 +            return;
 +        }
-+        auto &[used, age] = m_disks[path];
-+        if (!age.isValid() || age.hasExpired(20000)) {
-+            const QStorageInfo disk(path);
-+            used = disk.isValid() && disk.isReady() && disk.bytesTotal() > 0 ? 1.0 - double(disk.bytesAvailable()) / disk.bytesTotal() : -1;
-+            age.start();
++        Disk &disk = m_disks[path];
++        if (!disk.asked && (!disk.age.isValid() || disk.age.hasExpired(20000))) {
++            disk.asked = true;
++            askDisk(path, target);
 +        }
++        const double used = disk.used;
 +        if (used < 0) {
 +            return;
 +        }
@@ -1593,7 +1631,7 @@ index 0000000..c306f74
 +        }
 +        KWindowEffects::enableBlurBehind(handle, true, region);
 +
-+        auto *shadow = window->findChild<KWindowShadow *>(QStringLiteral("_sand_shadow"));
++        auto *shadow = window->findChild<KWindowShadow *>(QStringLiteral("_sand_shadow"), Qt::FindDirectChildrenOnly);
 +        if (filled(window)) {
 +            delete shadow;
 +        } else if (!shadow && window->isVisible()) {
@@ -1678,14 +1716,14 @@ index 0000000..c306f74
 +    QPixmap m_flecks;
 +    QPixmap m_ripples;
 +    GlassSkin m_skin;
-+    QHash<QString, std::pair<double, QElapsedTimer>> m_disks;
++    QHash<QString, Disk> m_disks;
 +    QHash<const QWidget *, Pane> m_panes;
 +    int m_rowHeight = 36;
 +    int m_hovered = -1;
 +    int m_pressed = -1;
 +};
 diff --git a/src/output/qtwidgets/UnionStyle.cpp b/src/output/qtwidgets/UnionStyle.cpp
-index 3b6efbe..50df934 100644
+index 3b6efbe..c5539a2 100644
 --- a/src/output/qtwidgets/UnionStyle.cpp
 +++ b/src/output/qtwidgets/UnionStyle.cpp
 @@ -3,6 +3,7 @@
@@ -1696,15 +1734,7 @@ index 3b6efbe..50df934 100644
  #include "SharedNames.h"
  #include "StyleUtils.h"
  #include "elements/AbstractElement.h"
-@@ -92,6 +93,7 @@
- #include <QStatusBar>
- #include <QStyle>
- #include <QStyleFactory>
-+#include <QSurfaceFormat>
- #include <QStyleOption>
- #include <QStyleOptionFrame>
- #include <QTabBar>
-@@ -139,6 +141,9 @@ UnionStyle::~UnionStyle() noexcept
+@@ -139,6 +140,9 @@ UnionStyle::~UnionStyle() noexcept
  
  void UnionStyle::drawControl(QStyle::ControlElement controlElement, const QStyleOption *option, QPainter *painter, const QWidget *widget) const
  {
@@ -1714,7 +1744,7 @@ index 3b6efbe..50df934 100644
      // Make lines not look completely terrible on fractional scales
      painter->setRenderHint(QPainter::Antialiasing, true);
      const auto hash = qHashMulti(QHashSeed::globalSeed(), EnumContext::ControlElement, controlElement, option, widget);
-@@ -268,6 +273,9 @@ UnionStyle::hitTestComplexControl(ComplexControl control, const QStyleOptionComp
+@@ -268,6 +272,9 @@ UnionStyle::hitTestComplexControl(ComplexControl control, const QStyleOptionComp
  
  void UnionStyle::drawPrimitive(QStyle::PrimitiveElement element, const QStyleOption *option, QPainter *painter, const QWidget *widget) const
  {
@@ -1724,7 +1754,7 @@ index 3b6efbe..50df934 100644
      // Make lines not look completely terrible on fractional scales
      painter->setRenderHint(QPainter::Antialiasing, true);
      const auto hash = qHashMulti(QHashSeed::globalSeed(), EnumContext::PrimitiveElement, element, option, widget);
-@@ -446,6 +454,10 @@ QRect UnionStyle::subControlRect(ComplexControl complexControl, const QStyleOpti
+@@ -446,6 +453,10 @@ QRect UnionStyle::subControlRect(ComplexControl complexControl, const QStyleOpti
  
  int UnionStyle::pixelMetric(PixelMetric metric, const QStyleOption *option, const QWidget *widget) const
  {
@@ -1735,7 +1765,7 @@ index 3b6efbe..50df934 100644
      const auto hash = qHashMulti(QHashSeed::globalSeed(), EnumContext::PixelMetric, metric, option, widget);
      auto cached = ElementCache::element<QStyle::PixelMetric,
                                          QStyle::PM_ButtonMargin,
-@@ -701,6 +713,27 @@ void UnionStyle::polish(QApplication *application)
+@@ -701,6 +712,22 @@ void UnionStyle::polish(QApplication *application)
          palette.setColor(QPalette::Window, properties->background()->color().value().toQColor());
      }
  
@@ -1749,11 +1779,6 @@ index 3b6efbe..50df934 100644
 +            paper.fill(palette.color(QPalette::Window));
 +            QPainter(&paper).drawPixmap(0, 0, flecks);
 +            palette.setBrush(QPalette::Window, QBrush(palette.color(QPalette::Window), paper));
-+            // Every window gets an alpha channel. Setting it per window is too late for KDE apps, whose
-+            // native window already exists by then, and glass on an opaque surface is just grey.
-+            QSurfaceFormat format = QSurfaceFormat::defaultFormat();
-+            format.setAlphaBufferSize(8);
-+            QSurfaceFormat::setDefaultFormat(format);
 +            GlassWindow::self()->setSkin(flecks,
 +                                         QPixmap(QString::fromStdString((folder / "ripples.png").string())),
 +                                         QString::fromStdString((folder / "glass.ini").string()));
@@ -1763,7 +1788,7 @@ index 3b6efbe..50df934 100644
      application->setPalette(palette);
  }
  
-@@ -709,6 +742,7 @@ void UnionStyle::polish(QWidget *widget)
+@@ -709,6 +736,7 @@ void UnionStyle::polish(QWidget *widget)
      // enable mouse over effects for all necessary widgets
      if (widget) {
          widget->setAttribute(Qt::WA_Hover);
@@ -1854,6 +1879,20 @@ index a1d1e0c..6ace2d9 100644
          return m_style->visualRect(m_comboBoxOption->direction, m_comboBoxOption->rect, rect.toRect());
      }
      default:
+diff --git a/src/output/qtwidgets/elements/LineEditElement.cpp b/src/output/qtwidgets/elements/LineEditElement.cpp
+index 597c58d..d65cb3e 100644
+--- a/src/output/qtwidgets/elements/LineEditElement.cpp
++++ b/src/output/qtwidgets/elements/LineEditElement.cpp
+@@ -50,7 +50,8 @@ void LineEditElement::draw(QPainter *painter, DrawEnums enums) const
+     }
+     // For spinboxes and comboboxes, we do not want to draw this element
+     // TODO: maybe this should be handleable by the CSS
+-    if (!m_widget || m_widget->parentWidget()->inherits("QComboBox") || m_widget->parentWidget()->inherits("QAbstractSpinBox")) {
++    const auto *parent = m_widget ? m_widget->parentWidget() : nullptr; // none if the text field is a window of its own
++    if (!m_widget || (parent && (parent->inherits("QComboBox") || parent->inherits("QAbstractSpinBox")))) {
+         return;
+     }
+     switch (enums.PrimitiveElement) {
 diff --git a/src/output/qtwidgets/elements/ToolButtonElement.cpp b/src/output/qtwidgets/elements/ToolButtonElement.cpp
 index 17aa6c0..301a22b 100644
 --- a/src/output/qtwidgets/elements/ToolButtonElement.cpp

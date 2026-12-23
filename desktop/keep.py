@@ -19,7 +19,8 @@ def read(path):
 
 
 def replace(path, text):
-    """All or nothing: a full disk or a power cut leaves the old file."""
+    """All or nothing: a full disk or a power cut leaves the old file. Links stay links."""
+    path = path.resolve()
     mode = path.stat().st_mode if path.exists() else 0o600
     new = path.with_name(path.name + ".sand-glass-new")
     try:

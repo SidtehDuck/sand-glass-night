@@ -22,9 +22,16 @@ fi
 # A video wallpaper that pauses behind maximised windows stays black when such a window is there from the start:
 # it never got to draw a picture. Let it play for a moment, then give it its own setting back.
 shell() { qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "desktops().forEach(d=>{if(d.wallpaperPlugin!='luisbocanegra.smart.video.wallpaper.reborn')return;d.currentConfigGroup=['Wallpaper',d.wallpaperPlugin,'General'];$1})" 2>/dev/null; }
-sleep 4
-mode=$(shell "print(d.readConfig('PauseMode',0)+' ')" | awk '{print $1}')
-case $mode in
-  0|1|2) shell "d.writeConfig('PauseMode',3);d.reloadConfig()"; sleep 4; shell "d.writeConfig('PauseMode',$mode);d.reloadConfig()" ;;
-esac
+# What each desktop had is written down first, so that a logout in between is made good at the next login.
+kept=$state/wallpaper-pause
+give_back() { if [ -s "$kept" ]; then shell "const was={$(cat "$kept")};if(d.id in was){d.writeConfig('PauseMode',was[d.id]);d.reloadConfig()}"; rm -f "$kept"; fi; }
+sleep "${3:-4}"
+give_back
+shell "const m=Number(d.readConfig('PauseMode',0));if(m<3)print(d.id+':'+m+',')" | tr -d '\n' > "$kept"
+if [ -s "$kept" ]; then
+    shell "if(Number(d.readConfig('PauseMode',0))<3){d.writeConfig('PauseMode',3);d.reloadConfig()}"
+    sleep "${3:-4}"
+fi
+give_back
+rm -f "$kept"
 exit 0

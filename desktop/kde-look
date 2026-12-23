@@ -50,14 +50,14 @@ if [ "$cmd" = save ]; then
   done
   grep -m1 '^Application Style=' "$HOME/.config/digikamrc" > "$dir/digikam-style" 2>/dev/null || rm -f "$dir/digikam-style"
   for w in "${WALLPAPERS[@]}"; do [ ! -e "$HOME/$w" ] || copy "$HOME/$w" "$dir/home/$w"; done
-  (cd "$dir/home" && find . -type f -print0 | sort -z | xargs -0 sha256sum) > "$dir/SHA256SUMS"
+  (cd "$dir/home" && find . -type f -print0 | sort -z | xargs -0r sha256sum) > "$dir/SHA256SUMS"
   mv "$dir" "$final"
   say "Saved the current look as '$name'."
   exit
 fi
 
 [ -f "$dir/SHA256SUMS" ] || { say "No saved look called '$name'."; exit 1; }
-(cd "$dir/home" && sha256sum --quiet -c "$dir/SHA256SUMS") || { say "Saved look '$name' is damaged. Nothing was changed."; exit 1; }
+[ ! -s "$dir/SHA256SUMS" ] || (cd "$dir/home" && sha256sum --quiet -c "$dir/SHA256SUMS") || { say "Saved look '$name' is damaged. Nothing was changed."; exit 1; }
 
 old="$LOOKS/_replaced-$(date +%Y%m%d-%H%M%S)"; mkdir -p "$old"
 if [ -z "${KDE_LOOK_OFFLINE:-}" ]; then
@@ -86,7 +86,10 @@ def edit(path, change):
 def obsidian(d):
     if d.get("cssTheme") == "Sand Glass Night": d.pop("cssTheme"); d.pop("theme", None)
 def claude(d):
-    if d.get("theme") == "custom:sand-glass-night": d["theme"] = "dark"
+    if d.get("theme") == "custom:sand-glass-night":
+        before = home / ".claude/themes/.before-sand-glass"
+        d["theme"] = before.read_text() if before.exists() else "dark"
+        before.unlink(missing_ok=True)
 vaults = home / ".config/obsidian/obsidian.json"
 for v in (json.loads(vaults.read_text()).get("vaults", {}).values() if vaults.exists() else []): edit(pathlib.Path(v["path"], ".obsidian/appearance.json"), obsidian)
 edit(home / ".claude/settings.json", claude)

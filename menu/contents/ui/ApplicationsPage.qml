@@ -61,9 +61,10 @@ BasePage {
             background: PlasmaExtras.Highlight {
                 // I have to do this for it to actually fill the item for some reason
                 anchors.fill: parent
-                active: false
+                pressed: kickoff.sideBarOnRight && sideBarDelegate.ListView.isCurrentItem // on the left the sheet has a tab for it
+                active: pressed
                 hovered: (sideBarDelegate.mouseArea.containsMouse && !sideBarDelegate.ListView.isCurrentItem) || (flashFavoriteAnimation.running && sideBarDelegate.index === 0) || ((dropAreaLoader.item as DropArea)?.containsAcceptableDrag ?? false)
-                visible: !sideBarDelegate.isSeparator && hovered
+                visible: !sideBarDelegate.isSeparator && (hovered || pressed)
                 opacity: flashFavoriteAnimation.running && sideBarDelegate.index === 0 ? root.flashFavorite : 1
             }
 

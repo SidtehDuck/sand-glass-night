@@ -1,0 +1,19 @@
+#!/bin/bash
+# bench/nest OUT.png WALLPAPER -- COMMAND... : like GLASS=1 bench/run, but one KWin inside another, photographed from outside.
+# bench/run asks KWin for a picture, and KWin draws that afresh: glass that was not updated on the screen looks right in it.
+# Here the picture is what the inner KWin really showed. Use it for changes to kwin-glass. WAIT, W, H as in bench/run.
+here=$(dirname "$(readlink -f "$0")"); out=$(readlink -f "$(dirname "$1")")/$(basename "$1"); wall=$(readlink -f "$2"); shift 2; [ "$1" = -- ] && shift
+box=$(mktemp -d); trap 'rm -rf "$box"' EXIT; mkdir "$box/config"
+printf '[Compositing]\nAnimationSpeed=0\n[Windows]\nPlacement=Centered\n[Plugins]\nblurEnabled=false\nsandglassEnabled=true\n[org.kde.kdecoration2]\nlibrary=org.sandglass\ntheme=\n' > "$box/config/kwinrc"
+cat > "$box/inner" <<I
+#!/bin/bash
+env -u QT_PLUGIN_PATH QT_QPA_PLATFORM=wayland qml6 "$here/desk.qml" -- "$wall" & sleep 1
+exec $(printf '%q ' "$@")
+I
+cat > "$box/outer" <<O
+#!/bin/bash
+exec env QT_PLUGIN_PATH="${PLUGINS:-$here/../kwin-glass/out/bin}" XDG_CONFIG_HOME="$box/config" dbus-run-session --config-file="$here/bus.conf" -- \\
+  kwin_wayland --wayland-display "\$WAYLAND_DISPLAY" --no-lockscreen --no-global-shortcuts --width ${W:-1000} --height ${H:-650} --socket sandnest-$$ --exit-with-session "$box/inner"
+O
+chmod +x "$box/inner" "$box/outer"
+W=$((${W:-1000} + 120)) H=$((${H:-650} + 120)) WAIT=${WAIT:-6} LIMIT=${LIMIT:-25} GLASS= "$here/run" "$out" "$wall" -- "$box/outer"

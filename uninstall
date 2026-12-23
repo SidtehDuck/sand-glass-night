@@ -1,0 +1,16 @@
+#!/bin/bash
+# ./uninstall [LOOK] : bring back the look saved before the first install (or LOOK, see kde-look list) and remove what ./install added.
+# Your own files stay, and so do the saved looks in ~/backups/looks. Log out and in afterwards.
+set -euo pipefail
+here=$(dirname "$(readlink -f "$0")"); home=${SG_HOME:-$HOME}; look=${1:-before-sand-glass}
+[ -f "$home/backups/looks/$look/SHA256SUMS" ] || { echo "There is no saved look called $look. Give the name of one: ./uninstall NAME"; ls "$home/backups/looks" 2>/dev/null || true; exit 1; }
+rm -f "$home/.config/autostart/sand-glass-ok.desktop" # tells kde-look that the app themes go too
+HOME=$home "$here/desktop/kde-look" restore "$look"
+HOME=$home python3 -I "$here/desktop/remove.py"
+share=$home/.local/share
+rm -rf "$home/.local/lib/sand-glass" "$home/.local/state/sand-glass" "$share"/union/styles/sand-glass{,-night} "$share"/icons/{SandGlass,SandGlassNight,SandGlass-cursors} \
+  "$share"/plasma/desktoptheme/sand-glass-{night,calm} "$share/plasma/plasmoids/org.sandglass.menu" "$share/fonts/sand-glass"
+rm -f "$home/.config/plasma-workspace/env/sand-glass.sh"{,.off} "$share"/color-schemes/SandGlass{,Night}.colors "$share/konsole/SandGlassNight.colorscheme" "$home/.local/bin"/{kde-look,sg-rescue}
+for f in "$here"/data/org.kde.syntax-highlighting/themes/*; do rm -f "$share/org.kde.syntax-highlighting/themes/${f##*/}"; done
+fc-cache "$share/fonts" >/dev/null 2>&1 || true
+echo "Sand Glass is gone. Log out and in. The login screen, if you changed it: desktop/login-screen undo"

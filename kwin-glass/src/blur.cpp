@@ -270,6 +270,7 @@ void SandGlassEffect::reconfigure(ReconfigureFlags flags)
     m_colorMatrix = colorTransformMatrix(SandGlassConfig::saturation() / 100.0, 1.0);
     for (auto &[window, data] : m_windows) {
         data.blurItem->setPixelsToExpandRepaintsBelowOpaqueRegions(m_expandSize);
+        ++data.background; // the kept glass was made with the old settings
     }
 
     // Update all windows for the blur to take effect
@@ -753,7 +754,7 @@ void SandGlassEffect::blur(const RenderTarget &renderTarget, const RenderViewpor
 
         glClearColor(0, 0, 0, 0);
         for (size_t i = 0; i <= m_iterationCount; ++i) {
-            auto texture = GLTexture::allocate(textureFormat, backgroundRect.size() / (1 << i));
+            auto texture = GLTexture::allocate(textureFormat, (backgroundRect.size() / (1 << i)).expandedTo(QSize(1, 1)));
             if (!texture) {
                 qCWarning(KWIN_SANDGLASS) << "Failed to allocate an offscreen texture";
                 return;

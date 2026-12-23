@@ -11,7 +11,7 @@ class Picture:
         self.prefix = prefix + "-" if prefix else ""; self.size = h
         text = f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="{w * scale}" height="{h * scale}" viewBox="0 0 {w} {h}">{body}</svg>'
         whole = subprocess.run(["rsvg-convert", "--unlimited"], input=text.encode(), capture_output=True, check=True).stdout
-        def shot(x, y, pw, ph): return data(subprocess.run(["magick", "png:-", "-crop", f"{pw * scale}x{ph * scale}+{x * scale}+{y * scale}", "+repage", "PNG32:-"], input=whole, capture_output=True, check=True).stdout)
+        def shot(x, y, pw, ph): return data(subprocess.run(["magick", "png:-", "-crop", f"{pw * scale}x{ph * scale}+{x * scale}+{y * scale}", "+repage", "-strip", "-define", "png:exclude-chunks=date,time", "PNG32:-"], input=whole, capture_output=True, check=True).stdout)
         cols = (("left", 0, r), ("", r, w - 2 * r), ("right", w - r, r)); rows = (("top", 0, r), ("", r, h - 2 * r), ("bottom", h - r, r))
         self.parts = [((v + u) or "center", x, y, pw, ph, shot(x, y, pw, ph)) for v, y, ph in rows for u, x, pw in cols]
     def svg(self, x, y):

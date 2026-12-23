@@ -12,6 +12,11 @@ Sand Glass Night, versioned by the major requests that shaped it.
 - Dialogs of a fixed size or without a layout show all of their contents. Window buttons on the left are drawn.
 - Readability over white windows: darker title strip, start menu and teal buttons.
 - Konsole uses the colours on new accounts too.
+- `./uninstall` removes everything again. Colours, font and icons chosen after the install stay.
+- VLC: the volume control is level with the buttons.
+- Start menu: marks the category and moves the portrait when the side bar is on the right; the icon setting works.
+- Combo boxes show keyboard focus; slow network disks no longer hold up Dolphin; embedded dialogs, OpenGL windows, dialog shadows and parentless text fields behave.
+- `bench/nest` photographs what the screen really showed.
 
 ## 1.0.3 - 2026-12-23: fixes
 - Task bar: icons keep their size while applications are opened, also when the bar is hidden. They shrink only once the bar is as long as the screen.
@@ -25,7 +30,7 @@ Sand Glass Night, versioned by the major requests that shaped it.
 - Discord (Vesktop): the voice panel buttons are now subtle, matching the panel.
 
 ## 1.0.0 - 2026-12-22: public release
-- Repository published, with licences, before-and-after pictures and a video.
+- Repository published, with licences and before-and-after pictures.
 - Install verified from a fresh copy.
 
 ## 0.9.0 - 2026-12-22: visual identity

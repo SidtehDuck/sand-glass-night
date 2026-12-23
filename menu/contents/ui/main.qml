@@ -304,7 +304,8 @@ PlasmoidItem {
                 Layout.maximumHeight: Kirigami.Units.iconSizes.huge
                 Layout.maximumWidth: Kirigami.Units.iconSizes.huge
                 Layout.alignment: Qt.AlignVCenter | Qt.AlignHCenter
-                source: "sand-glass-start"
+                readonly property string chosen: Plasmoid.configuration.icon
+                source: chosen === Tools.defaultIconName || (chosen === "" && kickoff.vertical) ? "sand-glass-start" : chosen
                 active: false
                 roundToIconSize: false
                 // It goes down under the finger, and stays half down while the menu is open.

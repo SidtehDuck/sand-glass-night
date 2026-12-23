@@ -41,13 +41,17 @@ desktop/login-screen                 # the login screen (SDDM with Breeze), asks
 ```
 The desktop wallpaper is set by hand: `wallpaper/greenlive.png`, or `greenlive.mp4` with a video wallpaper plugin such as Smart Video Wallpaper Reborn. All colours were taken from it.
 
+Colours, font, icons and app styles are set once, at the first login after `./install`. What you change after that stays, until you install again.
+
 The shortcuts on Firefox's new tab are white silhouettes on glass. Add your own sites in `~/.config/sand-glass/sites.txt` (format: `desktop/newtab_sites.txt`) and run `./install` again.
 
 No root is needed except for the login screen: everything lives in `~/.local` and `~/.config`.
 
 ## If something goes wrong
-- A login that does not finish, or a Plasma update, makes the next login use plain Breeze by itself. `~/.local/state/sand-glass/status` says why. After an update: `./build.sh && ./install`.
+- A login that does not finish, or a Plasma update, makes the next login use plain Breeze by itself. `~/.local/state/sand-glass/status` says why. After an update: `./build.sh && ./install`; it fetches the new Union by itself.
 - Everything back as it was: `kde-look restore before-sand-glass` (saved by the first install).
+- Gone for good: `./uninstall`, then log out and in. It brings the saved look back and removes what `./install` added; files you changed stay.
+- Files of yours that `./install` replaced lie next to ours as `*.before-sand-glass`; the saved looks are in `~/backups/looks`.
 - Black screen: Ctrl+Alt+F3, log in, `sg-rescue` (or `sg-rescue plain`), `reboot`.
 
 ## Change it
@@ -55,6 +59,7 @@ No root is needed except for the login screen: everything lives in `~/.local` an
 - The stone is too speckled or too plain? `SPECKS` in `make_assets.py`, then the scripts below.
 - `./try --dark dolphin` opens one app in the theme from this folder, the desktop stays as it is.
 - `GLASS=1 bench/run OUT.png WALLPAPER -- ./try --dark APP` photographs it in a hidden KWin with its own settings. Off-screen grabs hide compositor problems. `XWAYLAND=1` for X11 apps. Never run a nested `kwin_wayland` on the real `~/.config`.
+- `bench/nest OUT.png WALLPAPER -- APP` does it with a KWin inside a KWin and shows what was really on the screen. For changes to the blur: KWin draws `bench/run`'s pictures afresh, so they never show glass that was not updated.
 - `LOOK=stock bench/scene apps ...` photographs plain Plasma with the same windows, for a before and after.
 - `bench/scene terminals OUT.png WALLPAPER DEMO_HOME` photographs a whole desktop with the task bar; the scenes are in `bench/scenes/`. The pictures above were made this way.
 - `python3 test/lint.py` checks that everything agrees: colours, contrast, icons, links, paths.
@@ -96,4 +101,4 @@ Our own scripts, artwork and app styles: GPL-3.0-or-later (`LICENSE`). Everythin
 - `glyphs/lines`: ISC, [Lucide](https://lucide.dev). `glyphs/brands`: CC0, [Simple Icons](https://simpleicons.org), except `comfyui.svg` from ComfyUI; the logos remain trademarks of their owners.
 - `wallpaper/`: not ours. Downloaded from [wallpapers-clan.com](https://wallpapers-clan.com/desktop-wallpapers/man-dark-city-in-the-rain-gif/); we could not find out who painted it. If it is yours, open an issue and it gets credit or goes.
 - `fonts/`: OFL-1.1: Instrument Sans, which the theme uses, and Figtree, Hanken Grotesk, Inter and IBM Plex Sans to choose from.
-- `desktop/mpv/modernz.conf`: the settings file of [ModernZ](https://github.com/Samillion/ModernZ) with other colours.
+- `desktop/mpv/modernz.conf`: the settings file of [ModernZ](https://github.com/Samillion/ModernZ) by Samillion with other colours, LGPL-2.1.

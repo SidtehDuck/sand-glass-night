@@ -1,6 +1,6 @@
 #!/usr/bin/python3 -I
 """switch on | safe REASON : write the Sand Glass settings, or fall back to plain Breeze widgets, blur and title bars.
-Edits only the keys listed here. `kde-look restore tide` brings the old desktop back completely."""
+Edits only the keys listed here. `kde-look restore before-sand-glass` brings the old desktop back completely."""
 import os, pathlib, re, sys
 
 sys.dont_write_bytecode = True
@@ -86,16 +86,18 @@ def on():
         elif "=" in line and group.startswith(("Colors:", "ColorEffects:", "WM")):
             key, value = line.split("=", 1); colours[(group, key)] = value
     font = "Instrument Sans,10.5,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
-    edit(CONF / "kdeglobals", colours | {
-        ("General", "ColorScheme"): "SandGlassNight", ("General", "AccentColor"): "52,156,168",
-        ("General", "font"): font, ("General", "menuFont"): font, ("General", "toolBarFont"): font,
-        ("General", "smallestReadableFont"): font.replace("10.5", "8.5"), ("WM", "activeFont"): font,
-        ("Icons", "Theme"): "SandGlassNight", ("KDE", "widgetStyle"): "Union", ("KDE", "unionStyle"): "sand-glass-night",
-    }, drop=("[Colors:", "[ColorEffects:"))
+    first = not (STATE / "apps-done").exists()  # once per install: what the user changes later, here or in an app, stays
+    if first:
+        edit(CONF / "kdeglobals", colours | {
+            ("General", "ColorScheme"): "SandGlassNight", ("General", "AccentColor"): "52,156,168",
+            ("General", "font"): font, ("General", "menuFont"): font, ("General", "toolBarFont"): font,
+            ("General", "smallestReadableFont"): font.replace("10.5", "8.5"), ("WM", "activeFont"): font,
+            ("Icons", "Theme"): "SandGlassNight",
+        }, drop=("[Colors:", "[ColorEffects:"))
+    edit(CONF / "kdeglobals", {("KDE", "widgetStyle"): "Union", ("KDE", "unionStyle"): "sand-glass-night"})
     edit(CONF / "kwinrc", {("Plugins", "blurEnabled"): "false", ("Plugins", "sandglassEnabled"): "true",
                            ("org.kde.kdecoration2", "library"): "org.sandglass", ("org.kde.kdecoration2", "theme"): ""})
     # Up to here an error ends in `safe`. From here on it costs only the step it happens in.
-    first = not (STATE / "apps-done").exists()  # once per install: later changes the user makes in these apps stay
     attempt("the window rule for Claude", claude_rule, True)
     if "name=sand-glass-calm" not in read(CONF / "plasmarc"):  # the flat panel, if chosen in System Settings, stays
         attempt("the Plasma style", edit, CONF / "plasmarc", {("Theme", "name"): "sand-glass-night"})

@@ -28,9 +28,10 @@ BasePage {
             background: PlasmaExtras.Highlight {
                 // I have to do this for it to actually fill the item for some reason
                 anchors.fill: parent
-                active: false
+                pressed: kickoff.sideBarOnRight && delegate.ListView.isCurrentItem // on the left the sheet has a tab for it
+                active: pressed
                 hovered: (delegate.mouseArea.containsMouse && !delegate.ListView.isCurrentItem)
-                visible: !delegate.isSeparator && hovered
+                visible: !delegate.isSeparator && (hovered || pressed)
             }
         }
     }

@@ -236,6 +236,7 @@ EmptyPage {
     Portrait {
         menu: root
         open: kickoff.expanded
+        right: kickoff.sideBarOnRight
     }
 
     Loader {

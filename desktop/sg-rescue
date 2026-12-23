@@ -1,13 +1,13 @@
 #!/bin/bash
 # Works from a text console (Ctrl+Alt+F3) when the desktop does not come up.
-#   sg-rescue        draw the desktop on the Intel chip again, keep the theme
+#   sg-rescue        do not draw the desktop on the NVIDIA card any more, keep the theme
 #   sg-rescue plain  plain KDE looks at the next login
 #   sg-rescue NAME   the look saved under that name, complete (kde-look list)
 state=$HOME/.local/state/sand-glass; mkdir -p "$state"
 touch "$state/no-nvidia"; rm -f "$state/starting" "$state/drew-on-nvidia"
 case ${1:-} in
   "") echo "NVIDIA is off, the theme stays." ;;
-  plain) "$HOME/.local/lib/sand-glass/switch" safe "sg-rescue"; mv "$HOME/.config/plasma-workspace/env/sand-glass.sh"{,.off} 2>/dev/null; echo "Plain KDE from now on. Back to Sand Glass: ./install in its folder" ;;
+  plain) "$HOME/.local/lib/sand-glass/switch" safe "sg-rescue" || { echo "That did not work, see above. Try: sg-rescue NAME"; exit 1; }; mv "$HOME/.config/plasma-workspace/env/sand-glass.sh"{,.off} 2>/dev/null; echo "Plain KDE from now on. Back to Sand Glass: ./install in its folder" ;;
   [A-Za-z0-9]*) [ -d "$HOME/backups/looks/$1" ] || { echo "No saved look called $1. There are:"; ls "$HOME/backups/looks"; exit 1; }; KDE_LOOK_OFFLINE=1 "$HOME/.local/bin/kde-look" restore "$1" ;;
   *) sed -n 2,5p "$0"; exit 1 ;;
 esac

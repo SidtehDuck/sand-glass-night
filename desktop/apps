@@ -4,7 +4,7 @@ Other settings in the same files stay. Obsidian: every vault it knows."""
 import json, pathlib, re, shutil, subprocess, sys
 HERE = pathlib.Path(__file__).resolve().parent; HOME = pathlib.Path.home()
 sys.dont_write_bytecode = True; sys.path.insert(0, str(HERE))
-from keep import attempt, put, replace
+from keep import attempt, put, read, replace
 
 def set_keys(path, **keys):
     try:
@@ -37,7 +37,9 @@ def vesktop():  # its tray icon; the look itself comes with the login
 def claude():  # Claude Code
     if (HOME / ".claude").is_dir():
         put(HERE / "claude-code/sand-glass-night.json", HOME / ".claude/themes/sand-glass-night.json")
-        set_keys(HOME / ".claude/settings.json", theme="custom:sand-glass-night")
+        settings = HOME / ".claude/settings.json"; before = re.search(r'"theme"\s*:\s*"([^"]+)"', read(settings))
+        if before and "sand-glass" not in before[1]: replace(HOME / ".claude/themes/.before-sand-glass", before[1])  # for kde-look restore
+        set_keys(settings, theme="custom:sand-glass-night")
 
 def mpv():  # colours for the ModernZ controls
     if (HOME / ".config/mpv/scripts/modernz.lua").exists():

@@ -80,7 +80,7 @@ KCM.SimpleKCM {
                     anchors.centerIn: parent
                     width: Kirigami.Units.iconSizes.large
                     height: width
-                    source: Tools.iconOrDefault(Plasmoid.formFactor, root.cfg_icon)
+                    source: root.cfg_icon === Tools.defaultIconName ? "sand-glass-start" : Tools.iconOrDefault(Plasmoid.formFactor, root.cfg_icon)
 
                     Kirigami.Theme.textColor: Kicker.LauncherTheme.textColor
                 }

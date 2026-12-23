@@ -12,13 +12,15 @@ PlasmaCore.Dialog {
 
     required property Item menu
     property bool open: false
+    property bool right: false // on the side of the name
+    onRightChanged: place()
     readonly property int size: 72
     readonly property int air: 12
 
     function place() {
         const window = menu.Window.window;
         if (window) {
-            x = window.x + 16 - air;
+            x = right ? window.x + window.width - 16 - size - air : window.x + 16 - air;
             y = window.y - Math.round(size * 0.3) - air;
         }
     }
