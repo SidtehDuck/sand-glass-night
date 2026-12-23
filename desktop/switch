@@ -86,6 +86,7 @@ def on():
         elif "=" in line and group.startswith(("Colors:", "ColorEffects:", "WM")):
             key, value = line.split("=", 1); colours[(group, key)] = value
     font = "Instrument Sans,10.5,-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
+    apps = not (LIB / "no-apps").exists()  # ./install --no-apps
     first = not (STATE / "apps-done").exists()  # once per install: what the user changes later, here or in an app, stays
     if first:
         edit(CONF / "kdeglobals", colours | {
@@ -98,14 +99,17 @@ def on():
     edit(CONF / "kwinrc", {("Plugins", "blurEnabled"): "false", ("Plugins", "sandglassEnabled"): "true",
                            ("org.kde.kdecoration2", "library"): "org.sandglass", ("org.kde.kdecoration2", "theme"): ""})
     # Up to here an error ends in `safe`. From here on it costs only the step it happens in.
-    attempt("the window rule for Claude", claude_rule, True)
+    if apps:
+        attempt("the window rule for Claude", claude_rule, True)
     if "name=sand-glass-calm" not in read(CONF / "plasmarc"):  # the flat panel, if chosen in System Settings, stays
         attempt("the Plasma style", edit, CONF / "plasmarc", {("Theme", "name"): "sand-glass-night"})
     if first or read(STATE / "status").startswith("safe"):  # `safe` took our start menu away
         attempt("the start menu", start_menu, "org.sandglass.menu")
     if first:
-        for what, step in (("the lock screen", lock_screen), ("the cursor", cursor), ("KWrite and Kate", editors), ("digiKam", digikam), ("the panel", panel),
-                           ("Dolphin", dolphin), ("Konsole", konsole), ("Vesktop", vesktop), ("Firefox", firefox)):
+        steps = [("the lock screen", lock_screen), ("the cursor", cursor), ("the panel", panel)]
+        if apps:
+            steps += [("KWrite and Kate", editors), ("digiKam", digikam), ("Dolphin", dolphin), ("Konsole", konsole), ("Vesktop", vesktop), ("Firefox", firefox)]
+        for what, step in steps:
             attempt(what, step)
         STATE.mkdir(parents=True, exist_ok=True); (STATE / "apps-done").touch()
     note("on")

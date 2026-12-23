@@ -1,9 +1,15 @@
 #!/bin/bash
-# ./install [WALLPAPER] : put Sand Glass Night in the home folder and switch to it at the next login. Little is visible before that.
+# ./install [--no-apps] [WALLPAPER] : put Sand Glass Night in the home folder and switch to it at the next login. Little is visible before that.
+# --no-apps styles only the desktop and leaves the settings of all applications alone. That is remembered; --apps styles them again.
 # Run ./build.sh first. The look before the first install is saved; back to it: kde-look restore before-sand-glass
 set -euo pipefail
 here=$(dirname "$(readlink -f "$0")"); home=${SG_HOME:-$HOME}
 lib=$home/.local/lib/sand-glass; share=$home/.local/share; conf=$home/.config
+wall=; apps=; [ -e "$lib/no-apps" ] || apps=1
+for a in "$@"; do case $a in
+  --no-apps) apps=;; --apps) apps=1;; -*) sed -n '2,5s/^# //p' "$0"; [ "$a" = --help ] || [ "$a" = -h ]; exit;;
+  *) [ -f "$a" ] || { echo "There is no picture $a."; exit 1; }; wall=$a;;
+esac; done
 version=$(kwin_wayland --version | awk '{print $2}')
 union=; for f in /usr/lib/libUnion.so."$version" /usr/lib64/libUnion.so."$version" /usr/lib/*/libUnion.so."$version"; do if [ -e "$f" ]; then union=$f; fi; done
 [ -n "$union" ] || { echo "Union $version is not installed (Plasma's new style engine), or its version differs from KWin's."; exit 1; }
@@ -14,7 +20,7 @@ if [ ! -d "$lib" ] && [ ! -f "$home/backups/looks/before-sand-glass/SHA256SUMS" 
   HOME=$home KDE_LOOK_OFFLINE=1 "$here/desktop/kde-look" save before-sand-glass || { echo "The look you have now could not be saved, see above. Nothing was installed."; exit 1; }
 fi
 # Firefox's new tab carries a blurred still of the wallpaper as its glass.
-wall=${1:-}; [ -n "$wall" ] || for w in "$home/.local/lib/sand-glass/wallpaper" "$home/.wallpapers/greenlive.png" "$here/wallpaper/greenlive.png"; do [ -f "$w" ] && { wall=$w; break; }; done
+[ -n "$wall" ] || for w in "$home/.local/lib/sand-glass/wallpaper" "$home/.wallpapers/greenlive.png" "$here/wallpaper/greenlive.png"; do [ -f "$w" ] && { wall=$w; break; }; done
 python3 "$here/desktop/make_newtab.py" "$wall"
 
 rm -rf "$lib.new"; mkdir -p "$lib.new/plugins" "$lib.new/apps"
@@ -24,7 +30,10 @@ cp "$here"/desktop/{switch,login-ok,keep.py} "$here/SandGlassNight.colors" "$lib
 echo "$version" > "$lib.new/built-for"; cp "$wall" "$lib.new/wallpaper"
 fox=$home/.mozilla/firefox; [ -f "$fox/profiles.ini" ] || fox=$home/.config/mozilla/firefox # Firefox itself looks there in this order
 [ -f "$fox/profiles.ini" ] && awk -F= '/^\[Install/{i=1} i&&/^Default=/{print $2; exit}' "$fox/profiles.ini" | sed "s|^|$fox/|" > "$lib.new/firefox-profile"
-[ -s "$lib.new/firefox-profile" ] || echo "No Firefox profile found, so Firefox stays as it is. Start Firefox once and run ./install again."
+[ -n "$apps" ] || touch "$lib.new/no-apps"
+[ -z "$apps" ] || [ -s "$lib.new/firefox-profile" ] || echo "No Firefox profile found, so Firefox stays as it is. Start Firefox once and run ./install again."
+# kde-look and ./uninstall put applications back only if they were styled at some time
+if [ -n "$apps" ] || { [ -d "$lib" ] && [ ! -e "$lib/no-apps" ]; }; then mkdir -p "$home/.local/state/sand-glass"; touch "$home/.local/state/sand-glass/apps-styled"; fi
 rm -rf "$lib"; mv "$lib.new" "$lib"
 
 mkdir -p "$share"/{union/styles,color-schemes,konsole,plasma/desktoptheme,fonts/sand-glass,icons,org.kde.syntax-highlighting/themes} "$conf"/{plasma-workspace/env,autostart} "$home/.local/state/sand-glass"
@@ -52,5 +61,7 @@ X-KDE-autostart-phase=2
 NoDisplay=true
 E
 cp "$here/desktop/login.sh" "$conf/plasma-workspace/env/sand-glass.sh"
-HOME=$home "$here/desktop/apps" || echo "Some app styles were not set, see above."
-echo "Installed. Log out and back in to switch. App styles alone show as soon as an app is reopened."
+if [ -n "$apps" ]; then
+  HOME=$home "$here/desktop/apps" || echo "Some app styles were not set, see above."
+  echo "Installed. Log out and back in to switch. App styles alone show as soon as an app is reopened."
+else echo "Installed without the app styles (./install --apps adds them). Log out and back in to switch."; fi

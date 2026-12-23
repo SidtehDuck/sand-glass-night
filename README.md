@@ -1,6 +1,8 @@
 # Sand Glass Night
 
-A KDE Plasma 6 look made of dark wet stone and teal glass: glass windows with refraction, tabs that flow into the page, pearls for knobs and window buttons, its own icons, cursors, start menu and task bar, and matching styles for the apps around it. After the "Digital Clock Settings" mockup by Oxygen Labs.
+A dark take on the [Oxygen Labs mockups](https://filipfila.wordpress.com/2026/12/20/oxygen-labs-new-experiments-with-styling/) for KDE Plasma 6. Theirs are beige sand and teal glass by day; this is the same beach at night, wet stone instead of dry sand, with every colour taken from the wallpaper.
+
+Glass windows with refraction, tabs that flow into the page, pearls for knobs and window buttons, its own icons, cursors, start menu and task bar, and matching styles for the apps around it. Not affiliated with KDE or Oxygen Labs.
 
 ![Stock KDE Plasma on the left, Sand Glass Night on the right](docs/before-after.png)
 
@@ -24,17 +26,25 @@ This is not a set of dotfiles. Two parts are compiled against the installed Plas
 
 ## What it needs
 - **Plasma 6.8.4 on Wayland, with Union.** The patches are written for exactly this version. `build.sh` tries others and says so if a patch does not fit.
-- To build: `git cmake extra-cmake-modules`, a C++23 compiler, and the development files of Qt 6, KWin, KDecoration, KWindowSystem, KConfig, Union and the Vulkan headers. On Arch: `sudo pacman -S --needed base-devel git cmake extra-cmake-modules vulkan-headers kwin kdecoration union`
+- To build: `git cmake extra-cmake-modules`, a C++23 compiler, and the development files of Qt 6, KWin, KDecoration, KWindowSystem, KConfig, Union and the Vulkan headers.
 - To install: `python3`, ImageMagick (`magick`). To draw the artwork again also `python-numpy`, `librsvg` and Breeze's icons.
 
 Only tested on Arch (EndeavourOS). Other distributions with the same Plasma should work, but nobody has tried.
 
 ## Install
+On Arch, with Plasma 6.8.4:
 ```sh
+sudo pacman -S --needed base-devel git cmake extra-cmake-modules vulkan-headers kwin kdecoration union imagemagick python
+git clone https://github.com/SidtehDuck/sand-glass-night.git
+cd sand-glass-night
 ./build.sh                      # compile, about a minute
-./install                       # copy to the home folder; add a picture to use another wallpaper than the one in here
+./install                       # or: ./install --no-apps
 ```
-Log out and in. Then, if you like:
+Log out and in. Your look from before is saved first; `./uninstall` and another login bring it back.
+
+`./install` also styles the applications listed above. `./install --no-apps` leaves the settings of all of them alone and does only the desktop: windows, icons, cursors, colours, font, start menu. The choice is remembered for the next `./install`; `--apps` adds the styles after all. To take away app styles that are already there, use `./uninstall`, then install again. `./install PICTURE` uses another wallpaper than the one in here for the lock screen and Firefox.
+
+Then, if you like:
 ```sh
 desktop/taskbar                      # the short centred task bar, as a new panel
 desktop/login-screen                 # the login screen (SDDM with Breeze), asks for sudo

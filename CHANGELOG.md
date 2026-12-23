@@ -2,6 +2,11 @@
 
 Sand Glass Night, versioned by the major requests that shaped it.
 
+## 1.0.5 - 2026-12-24: easier to try
+- `./install --no-apps` styles only the desktop and leaves the settings of all applications alone. The choice is remembered; `--apps` adds the styles.
+- `./uninstall` and `kde-look restore` leave terminal configurations and Vesktop tray icons alone that did not come from here.
+- README: the whole installation as one block, with the way back next to it.
+
 ## 1.0.4 - 2026-12-23: fixes after a full review
 - Login: if the theme cannot be switched on completely, the session starts in plain Breeze instead of half a theme that crashes applications.
 - Firefox: profiles in `~/.config/mozilla` are found.
