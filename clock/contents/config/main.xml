@@ -4,5 +4,7 @@
   <group name="General">
     <entry name="city" type="String"><default></default></entry>
     <entry name="showMeters" type="Bool"><default>true</default></entry>
+    <entry name="tint" type="Int"><default>28</default><min>0</min><max>80</max></entry>
+    <entry name="darkText" type="Bool"><default>false</default></entry>
   </group>
 </kcfg>

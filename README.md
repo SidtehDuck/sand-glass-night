@@ -48,7 +48,7 @@ Log out and in. Your look from before is saved first; `./uninstall` and another 
 Then, if you like:
 ```sh
 desktop/taskbar                      # the short centred task bar, as a new panel
-desktop/clock "London"               # a small glass clock on the wallpaper: time, date, weather, load
+desktop/clock "London"               # a glass clock on the wallpaper: time, date, weather, load
 desktop/login-screen                 # the login screen (SDDM with Breeze), asks for sudo
 ```
 The clock takes a city or `"latitude, longitude"` and asks [Open-Meteo](https://open-meteo.com) for the weather there (CC BY 4.0); without a place it shows none and sends nothing. The two lines at its lower edge are processor and memory, with numbers under the pointer.

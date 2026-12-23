@@ -21,9 +21,9 @@ PlasmoidItem {
     Load { id: memory; sensorId: "memory/physical/usedPercent" }
 
     fullRepresentation: Item {
-        readonly property int shade: 18 // room for the shadow
-        Layout.minimumWidth: face.implicitWidth + 2 * shade; Layout.preferredWidth: Layout.minimumWidth
-        Layout.minimumHeight: face.implicitHeight + 2 * shade; Layout.preferredHeight: Layout.minimumHeight
+        readonly property real unit: Math.max(.6, Math.min(width / 160, height / 260)) // the clock grows with its frame; 18 around it are for the shadow
+        Layout.minimumWidth: 100; Layout.preferredWidth: 160
+        Layout.minimumHeight: 160; Layout.preferredHeight: 260
 
         function wallpaper() { // the desktop this widget is on knows it
             for (let i = parent; i; i = i.parent) if (i.wallpaper instanceof Item) return i.wallpaper
@@ -39,7 +39,8 @@ PlasmoidItem {
 
         Face {
             id: face
-            y: parent.shade; anchors.horizontalCenter: parent.horizontalCenter
+            unit: parent.unit; tint: Plasmoid.configuration.tint / 100; ink: Plasmoid.configuration.darkText ? "#06363b" : "#f2fffc"
+            y: 18 * unit; anchors.horizontalCenter: parent.horizontalCenter
             hours: Qt.formatTime(clock.dateTime, "HH"); minutes: Qt.formatTime(clock.dateTime, "mm")
             date: clock.dateTime.toLocaleDateString(Qt.locale(), "ddd d MMM")
             weather: forecast.now

@@ -3,7 +3,7 @@
 Sand Glass Night, versioned by the major requests that shaped it.
 
 ## 1.0.6 - 2026-12-24: a clock for the wallpaper
-- `desktop/clock [PLACE]` puts a small widget of the same frosted glass as the task bar on the wallpaper: 24 hour time, date, weather, processor and memory load.
+- `desktop/clock [PLACE]` puts a widget of clear frosted glass on the wallpaper: 24 hour time, date, weather, processor and memory load. Its size, tint and text colour can be changed.
 - `bench/scene` ends what its hidden desktop left running.
 
 ## 1.0.5 - 2026-12-24: easier to try
