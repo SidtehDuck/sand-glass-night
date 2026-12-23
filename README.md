@@ -22,6 +22,7 @@ This is not a set of dotfiles. Two parts are compiled against the installed Plas
 | `style/`, `style-night/` | the Union theme, day and night. Night is generated |
 | `data/` | icons, cursors, Plasma theme, editor colours. Generated |
 | `menu/` | the start menu, a fork of Kickoff |
+| `clock/` | the clock for the wallpaper, a Plasma widget |
 | `desktop/` | Firefox, Vesktop, Konsole, Kate, VS Code, VSCodium, Obsidian, mpv, Claude Code, btop, cava, fastfetch, nvim, yazi, lazygit, and the scripts that switch it all on |
 
 ## What it needs
@@ -47,8 +48,11 @@ Log out and in. Your look from before is saved first; `./uninstall` and another 
 Then, if you like:
 ```sh
 desktop/taskbar                      # the short centred task bar, as a new panel
+desktop/clock "London"               # a small glass clock on the wallpaper: time, date, weather, load
 desktop/login-screen                 # the login screen (SDDM with Breeze), asks for sudo
 ```
+The clock takes a city or `"latitude, longitude"` and asks [Open-Meteo](https://open-meteo.com) for the weather there (CC BY 4.0); without a place it shows none and sends nothing. The two lines at its lower edge are processor and memory, with numbers under the pointer.
+
 The desktop wallpaper is set by hand: `wallpaper/greenlive.png`, or `greenlive.mp4` with a video wallpaper plugin such as Smart Video Wallpaper Reborn. All colours were taken from it.
 
 Colours, font, icons and app styles are set once, at the first login after `./install`. What you change after that stays, until you install again.
@@ -110,5 +114,6 @@ Our own scripts, artwork and app styles: GPL-3.0-or-later (`LICENSE`). Everythin
 - `data/icons/*/actions`: some line icons are from [Breeze](https://invent.kde.org/frameworks/breeze-icons), LGPL-3.0-or-later. The icons for apps, settings, files and folders are our own, with the glyphs below.
 - `glyphs/lines`: ISC, [Lucide](https://lucide.dev). `glyphs/brands`: CC0, [Simple Icons](https://simpleicons.org), except `comfyui.svg` from ComfyUI; the logos remain trademarks of their owners.
 - `wallpaper/`: not ours. Downloaded from [wallpapers-clan.com](https://wallpapers-clan.com/desktop-wallpapers/man-dark-city-in-the-rain-gif/); we could not find out who painted it. If it is yours, open an issue and it gets credit or goes.
+- `clock/contents/fonts`: OFL-1.1, [Barlow](https://github.com/jpt/barlow) Condensed.
 - `fonts/`: OFL-1.1: Instrument Sans, which the theme uses, and Figtree, Hanken Grotesk, Inter and IBM Plex Sans to choose from.
 - `desktop/mpv/modernz.conf`: the settings file of [ModernZ](https://github.com/Samillion/ModernZ) by Samillion with other colours, LGPL-2.1.

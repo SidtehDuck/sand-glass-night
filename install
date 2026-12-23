@@ -43,6 +43,7 @@ done
 for t in SandGlass SandGlassNight SandGlass-cursors; do rm -rf "$share/icons/$t"; cp -r "$here/data/icons/$t" "$share/icons/"; done
 rm -rf "$share"/plasma/desktoptheme/sand-glass-{night,calm}; cp -r "$here"/data/plasma/sand-glass-{night,calm} "$share/plasma/desktoptheme/"
 mkdir -p "$share/plasma/plasmoids"; rm -rf "$share/plasma/plasmoids/org.sandglass.menu"; cp -r "$here/menu" "$share/plasma/plasmoids/org.sandglass.menu"
+rm -rf "$share/plasma/plasmoids/org.sandglass.clock"; cp -r "$here/clock" "$share/plasma/plasmoids/org.sandglass.clock"
 cp "$here"/SandGlass*.colors "$share/color-schemes/"
 cp "$here"/fonts/* "$share/fonts/sand-glass/"
 cp "$here"/data/org.kde.syntax-highlighting/themes/* "$share/org.kde.syntax-highlighting/themes/"

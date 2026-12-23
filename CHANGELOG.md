@@ -2,6 +2,10 @@
 
 Sand Glass Night, versioned by the major requests that shaped it.
 
+## 1.0.6 - 2026-12-24: a clock for the wallpaper
+- `desktop/clock [PLACE]` puts a small widget of the same frosted glass as the task bar on the wallpaper: 24 hour time, date, weather, processor and memory load.
+- `bench/scene` ends what its hidden desktop left running.
+
 ## 1.0.5 - 2026-12-24: easier to try
 - `./install --no-apps` styles only the desktop and leaves the settings of all applications alone. The choice is remembered; `--apps` adds the styles.
 - `./uninstall` and `kde-look restore` leave terminal configurations and Vesktop tray icons alone that did not come from here.

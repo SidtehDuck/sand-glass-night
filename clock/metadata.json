@@ -1,0 +1,13 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [{ "Name": "Sand Glass" }],
+        "Category": "Date and Time",
+        "Description": "Time, weather and system load on a slab of glass, for the wallpaper",
+        "Icon": "clock",
+        "Id": "org.sandglass.clock",
+        "License": "GPL-3.0-or-later",
+        "Name": "Sand Glass Clock"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

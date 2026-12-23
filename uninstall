@@ -9,7 +9,7 @@ HOME=$home "$here/desktop/kde-look" restore "$look"
 HOME=$home python3 -I "$here/desktop/remove.py"
 share=$home/.local/share
 rm -rf "$home/.local/lib/sand-glass" "$home/.local/state/sand-glass" "$share"/union/styles/sand-glass{,-night} "$share"/icons/{SandGlass,SandGlassNight,SandGlass-cursors} \
-  "$share"/plasma/desktoptheme/sand-glass-{night,calm} "$share/plasma/plasmoids/org.sandglass.menu" "$share/fonts/sand-glass"
+  "$share"/plasma/desktoptheme/sand-glass-{night,calm} "$share"/plasma/plasmoids/org.sandglass.{menu,clock} "$share/fonts/sand-glass"
 rm -f "$home/.config/plasma-workspace/env/sand-glass.sh"{,.off} "$share"/color-schemes/SandGlass{,Night}.colors "$share/konsole/SandGlassNight.colorscheme" "$home/.local/bin"/{kde-look,sg-rescue}
 for f in "$here"/data/org.kde.syntax-highlighting/themes/*; do rm -f "$share/org.kde.syntax-highlighting/themes/${f##*/}"; done
 fc-cache "$share/fonts" >/dev/null 2>&1 || true

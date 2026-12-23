@@ -37,3 +37,6 @@ sed 's/^env -u QT_PLUGIN_PATH.*desk.qml.*$/true/' "$here/run" > "$here/.run-$$";
 [ -z "$LOOK" ] && export GLASS=1 || unset GLASS QT_PLUGIN_PATH QT_QUICK_CONTROLS_STYLE
 W=${W:-1920} H=${H:-1080} WAIT=${WAIT:-20} LIMIT=${LIMIT:-32} CONFIG="$home/.config" SIDE="$after" "$here/.run-$$" "$out" "$wall" -- bash "$work/go"
 rm -f "$here/.run-$$"
+# what the desktop started on its own outlives the hidden KWin and slows down the next picture; only processes with this throwaway HOME
+[ "$home" = "$(readlink -f ~)" ] || for p in $(pgrep -u "$(id -u)"); do tr '\0' '\n' < "/proc/$p/environ" 2>/dev/null | grep -qxF "HOME=$home" && kill "$p"; done 2>/dev/null
+true
