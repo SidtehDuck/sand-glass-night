@@ -71,7 +71,7 @@ def texture(name, w, h, opacity, size): return f'<pattern id="{name}" width="{si
 def rounded(w, h, r, x=0, y=0): return f'x="{x}" y="{y}" width="{w}" height="{h}" rx="{r}"'
 
 # The task bar is an island: a short pill of plain glass in one even colour (Plasma repeats its middle). The current app
-# lies on the same soft pebble as the tool buttons of the windows, the other open ones have a small light. Sid's choice
+# lies on the same soft pebble as the tool buttons of the windows, the other open ones have a small light. Chosen
 # out of three, after glossy keys (too Vista) and a hanging stone tab (uncanny).
 def island(w=288, h=52, r=24): return f'<rect {rounded(w, h, r)} fill="#2a686b" fill-opacity=".44"/><rect {rounded(w - 1, h - 1, r - .5, .5, .5)} fill="none" stroke="#d8fff8" stroke-opacity=".20"/>'
 d, s = shadow(24, 16, .22)
