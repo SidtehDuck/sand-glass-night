@@ -4,7 +4,9 @@
 # Left alone on purpose: monitor layout, keyboard shortcuts, app data.
 set -euo pipefail
 LOOKS="$HOME/backups/looks"
-FIREFOX=$(awk -F= '/^\[Install/{i=1} i&&/^Default=/{print $2; exit}' "$HOME/.mozilla/firefox/profiles.ini" 2>/dev/null || true)
+# Firefox keeps to the old place if it is there, and uses ~/.config on newer setups.
+FOX=.mozilla/firefox; [ -f "$HOME/$FOX/profiles.ini" ] || FOX=.config/mozilla/firefox
+FIREFOX=$(awk -F= '/^\[Install/{i=1} i&&/^Default=/{print $2; exit}' "$HOME/$FOX/profiles.ini" 2>/dev/null || true)
 ITEMS=(
   .config/kdeglobals .config/kwinrc .config/kwinrulesrc .config/breezerc
   .config/auroraerc .config/plasmarc .config/plasmashellrc .config/kcminputrc
@@ -20,9 +22,9 @@ ITEMS=(
   .local/share/plasma/desktoptheme .local/share/plasma/look-and-feel
   .config/plasma-workspace/env/sand-glass.sh .config/autostart/sand-glass-ok.desktop
   .config/kwriterc .config/katerc .config/vesktop/settings/quickCss.css
-  ".mozilla/firefox/${FIREFOX:-none}"/user.js
-  ".mozilla/firefox/${FIREFOX:-none}"/chrome/userChrome.css
-  ".mozilla/firefox/${FIREFOX:-none}"/chrome/userContent.css
+  "$FOX/${FIREFOX:-none}"/user.js
+  "$FOX/${FIREFOX:-none}"/chrome/userChrome.css
+  "$FOX/${FIREFOX:-none}"/chrome/userContent.css
   .config/mpv/script-opts/modernz.conf .config/VSCodium/User/settings.json .config/Code/User/settings.json
 )
 WALLPAPERS=(.wallpapers/greenlive.mp4 .wallpapers/greenlive.png)

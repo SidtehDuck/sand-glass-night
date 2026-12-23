@@ -10,7 +10,9 @@ if [ -x "$_sg/switch" ]; then
         [ -e "$_sg_state/drew-on-nvidia" ] && mv "$_sg_state/drew-on-nvidia" "$_sg_state/no-nvidia" # may have been the reason
     elif [ "$(kwin_wayland --version 2>/dev/null | awk '{print $2}')" != "$(cat "$_sg/built-for")" ] || ! ls /usr/lib/libUnion.so."$(cat "$_sg/built-for")" /usr/lib64/libUnion.so."$(cat "$_sg/built-for")" /usr/lib/*/libUnion.so."$(cat "$_sg/built-for")" 2>/dev/null | grep -q .; then
         "$_sg/switch" safe "Plasma was updated, the theme needs a rebuild"
-    elif "$_sg/switch" on; then
+    elif ! "$_sg/switch" on; then
+        "$_sg/switch" safe "switching it on failed" # half of it would crash apps
+    else
         touch "$_sg_state/starting" # removed by the autostart entry once the desktop is up
         export QT_PLUGIN_PATH="$_sg/plugins${QT_PLUGIN_PATH:+:$QT_PLUGIN_PATH}"
         export QT_QUICK_CONTROLS_STYLE=org.kde.union

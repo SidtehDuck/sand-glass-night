@@ -20,8 +20,9 @@ cp -r "$here/plugins/styles" "$here"/kwin-glass/out/bin/{kwin,org.kde.kdecoratio
 cp -r "$here"/desktop/{firefox,vesktop} "$lib.new/apps/"
 cp "$here"/desktop/{switch,login-ok} "$here/SandGlassNight.colors" "$lib.new/"; chmod +x "$lib.new"/{switch,login-ok}
 echo "$version" > "$lib.new/built-for"; cp "$wall" "$lib.new/wallpaper"
-ini=$home/.mozilla/firefox/profiles.ini
-[ -f "$ini" ] && awk -F= '/^\[Install/{i=1} i&&/^Default=/{print $2; exit}' "$ini" | sed "s|^|$home/.mozilla/firefox/|" > "$lib.new/firefox-profile"
+fox=$home/.mozilla/firefox; [ -f "$fox/profiles.ini" ] || fox=$home/.config/mozilla/firefox # Firefox itself looks there in this order
+[ -f "$fox/profiles.ini" ] && awk -F= '/^\[Install/{i=1} i&&/^Default=/{print $2; exit}' "$fox/profiles.ini" | sed "s|^|$fox/|" > "$lib.new/firefox-profile"
+[ -s "$lib.new/firefox-profile" ] || echo "No Firefox profile found, so Firefox stays as it is. Start Firefox once and run ./install again."
 rm -rf "$lib"; mv "$lib.new" "$lib"
 
 mkdir -p "$share"/{union/styles,color-schemes,konsole,plasma/desktoptheme,fonts/sand-glass,icons,org.kde.syntax-highlighting/themes} "$conf"/{plasma-workspace/env,autostart} "$home/.local/state/sand-glass"

@@ -2,6 +2,10 @@
 
 Sand Glass Night, versioned by the major requests that shaped it.
 
+## 1.0.4 - 2026-12-23: fixes after a full review
+- Login: if the theme cannot be switched on completely, the session starts in plain Breeze instead of half a theme that crashes applications.
+- Firefox: profiles in `~/.config/mozilla` are found.
+
 ## 1.0.3 - 2026-12-23: fixes
 - Task bar: icons keep their size while applications are opened, also when the bar is hidden. They shrink only once the bar is as long as the screen.
 - VLC: chapters are shown on the seek bar again, and the box behind the times is gone.
