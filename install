@@ -39,15 +39,15 @@ if [ -n "$apps" ] || { [ -d "$lib" ] && [ ! -e "$lib/no-apps" ]; }; then mkdir -
 rm -rf "$lib"; mv "$lib.new" "$lib"
 
 mkdir -p "$share"/{union/styles,color-schemes,konsole,plasma/desktoptheme,fonts/sand-glass,icons,org.kde.syntax-highlighting/themes} "$conf"/{plasma-workspace/env,autostart} "$home/.local/state/sand-glass"
-for pair in style:sand-glass style-night:sand-glass-night; do
-  to=$share/union/styles/${pair#*:}; [ -L "$to" ] && rm "$to"; rm -rf "$to"; cp -r "$here/${pair%%:*}" "$to"
-done
-for t in SandGlass SandGlassNight SandGlass-cursors; do rm -rf "$share/icons/$t"; cp -r "$here/data/icons/$t" "$share/icons/"; done
-rm -rf "$share"/plasma/desktoptheme/sand-glass-{night,calm}; cp -r "$here"/data/plasma/sand-glass-{night,calm} "$share/plasma/desktoptheme/"
+# the first lines also clear what versions up to 1.0.8 put there: a day skin, a second panel, four more fonts
+rm -rf "$share"/union/styles/sand-glass{,-night} "$share/icons/SandGlass" "$share"/plasma/desktoptheme/sand-glass-{night,calm} "$share/color-schemes/SandGlass.colors" "$share"/fonts/sand-glass/*
+cp -r "$here/style-night" "$share/union/styles/sand-glass-night"
+for t in SandGlassNight SandGlass-cursors; do rm -rf "$share/icons/$t"; cp -r "$here/data/icons/$t" "$share/icons/"; done
+cp -r "$here/data/plasma/sand-glass-night" "$share/plasma/desktoptheme/"
 mkdir -p "$share/plasma/plasmoids"; rm -rf "$share/plasma/plasmoids/org.sandglass.menu"; cp -r "$here/menu" "$share/plasma/plasmoids/org.sandglass.menu"
 rm -rf "$share/plasma/plasmoids/org.sandglass.clock"; cp -r "$here/clock" "$share/plasma/plasmoids/org.sandglass.clock"
 if [ -d "$share/plasma/plasmoids/org.sandglass.todo" ]; then rm -rf "$share/plasma/plasmoids/org.sandglass.todo"; cp -r "$here/todo" "$share/plasma/plasmoids/org.sandglass.todo"; fi # an extra: only desktop/todo adds it
-cp "$here"/SandGlass*.colors "$share/color-schemes/"
+cp "$here/SandGlassNight.colors" "$share/color-schemes/"
 cp "$here"/fonts/* "$share/fonts/sand-glass/"
 cp "$here"/data/org.kde.syntax-highlighting/themes/* "$share/org.kde.syntax-highlighting/themes/"
 cp "$here/desktop/konsole/SandGlassNight.colorscheme" "$share/konsole/"

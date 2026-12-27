@@ -13,15 +13,16 @@ __pycache__/
 /desktop/firefox/userContent.css
 # what apps leave behind in the preview
 /preview-data/
-/config*/session/
-/config*/fontconfig/
+/config/session/
+/config/fontconfig/
 /config/katevirc
 # not ours to share, or only notes
 /test/reference.png
 /preview-*.png
 /taskbar-choices.png
 /STATUS.md
-/config*/kate/
+/config/kate/
+/config-night/
 /bench/.run-*
 /start-choices.png
 /fonts-choices.png

@@ -101,8 +101,7 @@ def on():
     # Up to here an error ends in `safe`. From here on it costs only the step it happens in.
     if apps:
         attempt("the window rule for Claude", claude_rule, True)
-    if "name=sand-glass-calm" not in read(CONF / "plasmarc"):  # the flat panel, if chosen in System Settings, stays
-        attempt("the Plasma style", edit, CONF / "plasmarc", {("Theme", "name"): "sand-glass-night"})
+    attempt("the Plasma style", edit, CONF / "plasmarc", {("Theme", "name"): "sand-glass-night"})
     if first or read(STATE / "status").startswith("safe"):  # `safe` took our start menu away
         attempt("the start menu", start_menu, "org.sandglass.menu")
     if first:

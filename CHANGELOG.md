@@ -2,6 +2,10 @@
 
 Sand Glass Night, versioned by the major requests that shaped it.
 
+## 1.0.9 - 2026-12-27: leaner
+- Gone: the day icon set (a copy of the night one), the day preview, the old flat panel, four fonts that were not used, `desktop/font`, helpers from development. `./install` also removes them where an earlier version put them.
+- `./try` opens the night theme without `--dark`. Busy cursors are a quarter smaller. The clock and the to-do list share one script.
+
 ## 1.0.8 - 2026-12-27: single pieces
 - `./install --only icons,cursors,colours,konsole` installs just these, at once: nothing to compile, no login, any Plasma 6. `./uninstall --only` brings back what was set before.
 - The to-do list is an extra now: `./install` leaves it out, `desktop/todo FILE.md` adds it.

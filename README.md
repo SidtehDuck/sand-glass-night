@@ -19,7 +19,7 @@ This is not a set of dotfiles. Two parts are compiled against the installed Plas
 |---|---|
 | `patches/`, `build/` | Union, Plasma's style engine, with a patched widget plugin: glass windows, the stone sheet, flowing tabs |
 | `kwin-glass/` | a KWin effect (blur with a lens at the rim) and the title bar |
-| `style/`, `style-night/` | the Union theme, day and night. Night is generated |
+| `style-night/` | the Union theme, generated from `style/` |
 | `data/` | icons, cursors, Plasma theme, editor colours. Generated |
 | `menu/` | the start menu, a fork of Kickoff |
 | `clock/` | the clock for the wallpaper, a Plasma widget |
@@ -86,10 +86,9 @@ No root is needed except for the login screen: everything lives in `~/.local` an
 - Black screen: Ctrl+Alt+F3, log in, `sg-rescue` (or `sg-rescue plain`), `reboot`.
 
 ## Change it
-- Another font: `desktop/font "Inter"`, then `./install`.
 - The stone is too speckled or too plain? `SPECKS` in `make_assets.py`, then the scripts below.
-- `./try --dark dolphin` opens one app in the theme from this folder, the desktop stays as it is.
-- `GLASS=1 bench/run OUT.png WALLPAPER -- ./try --dark APP` photographs it in a hidden KWin with its own settings. Off-screen grabs hide compositor problems. `XWAYLAND=1` for X11 apps. Never run a nested `kwin_wayland` on the real `~/.config`.
+- `./try dolphin` opens one app in the theme from this folder, the desktop stays as it is.
+- `GLASS=1 bench/run OUT.png WALLPAPER -- ./try APP` photographs it in a hidden KWin with its own settings. Off-screen grabs hide compositor problems. `XWAYLAND=1` for X11 apps. Never run a nested `kwin_wayland` on the real `~/.config`.
 - `bench/nest OUT.png WALLPAPER -- APP` does it with a KWin inside a KWin and shows what was really on the screen. For changes to the blur: KWin draws `bench/run`'s pictures afresh, so they never show glass that was not updated.
 - `LOOK=stock bench/scene apps ...` photographs plain Plasma with the same windows, for a before and after.
 - `bench/scene terminals OUT.png WALLPAPER DEMO_HOME` photographs a whole desktop with the task bar; the scenes are in `bench/scenes/`. The pictures above were made this way.
@@ -98,7 +97,7 @@ No root is needed except for the login screen: everything lives in `~/.local` an
 
 | Script | Draws |
 |---|---|
-| `make_assets.py`, then `make_night.py` | gradients and stone of both skins; never edit `style-night/` by hand |
+| `make_assets.py`, then `make_night.py` | gradients and stone; never edit `style-night/` by hand |
 | `make_icons.py` (runs `make_app_icons.py`) | folders and places; apps, settings and file types. One line per icon in the tables at the top |
 | `make_cursors.py` | cursors, from an installed Bibata |
 | `make_plasma.py` | panel, popups, start menu |
@@ -107,7 +106,7 @@ No root is needed except for the login screen: everything lives in `~/.local` an
 | `desktop/make_app_styles.py LOOK` | Vesktop and Konsole, on top of an older theme that is not in here; the results are |
 
 Things that took a while to find out:
-- Stock Union 6.8.4 crashes on plain background images; `patches/1-plain-image-crash.patch` is that fix alone.
+- Stock Union 6.8.4 crashes on plain background images; our patch fixes that too.
 - KWin does not draw what lies under opaque parts of a window, so glass next to a web page blurs black unless the effect marks the window as translucent.
 - Breeze's list rows get their inset only while hovered; toggles that hang on it jump. `test/hover.cpp` watches for that.
 - The bench uses the fastest graphics card. For the integrated one: `KWIN_RENDER_NODES=/dev/dri/renderD128`.
@@ -132,5 +131,5 @@ Our own scripts, artwork and app styles: GPL-3.0-or-later (`LICENSE`). Everythin
 - `glyphs/lines`: ISC, [Lucide](https://lucide.dev). `glyphs/brands`: CC0, [Simple Icons](https://simpleicons.org), except `comfyui.svg` from ComfyUI; the logos remain trademarks of their owners.
 - `wallpaper/`: not ours. Downloaded from [wallpapers-clan.com](https://wallpapers-clan.com/desktop-wallpapers/man-dark-city-in-the-rain-gif/); we could not find out who painted it. If it is yours, open an issue and it gets credit or goes.
 - `clock/contents/fonts`: OFL-1.1, [Barlow](https://github.com/jpt/barlow) Condensed.
-- `fonts/`: OFL-1.1: Instrument Sans, which the theme uses, and Figtree, Hanken Grotesk, Inter and IBM Plex Sans to choose from.
+- `fonts/`: OFL-1.1: [Instrument Sans](https://github.com/Instrument/instrument-sans).
 - `desktop/mpv/modernz.conf`: the settings file of [ModernZ](https://github.com/Samillion/ModernZ) by Samillion with other colours, LGPL-2.1.

@@ -1,4 +1,4 @@
-// LD_PRELOAD test for the glass title bar and the sidebar tab, run inside Dolphin. Day skin only: ./try, not ./try --dark (it looks for the light sheet).
+// LD_PRELOAD test for the glass title bar and the sidebar tab, run inside Dolphin.
 // g++ -shared -fPIC test/behave.cpp -o behave.so $(pkg-config --cflags --libs Qt6Widgets Qt6DBus); bench/run OUT.png WALLPAPER -- env LD_PRELOAD=$PWD/behave.so ./try dolphin
 #include <QtWidgets>
 #include <QtDBus>
@@ -16,7 +16,7 @@ fprintf(stderr,"KWin does not list the window\n");return false;}
 static void run(){QMainWindow*m=nullptr;for(auto*w:QApplication::topLevelWidgets())if(w->isVisible()&&(m=qobject_cast<QMainWindow*>(w)))break;if(!m)_exit(4);
 m->resize(1200,760);spin(300);QListView*v=nullptr;for(auto*l:m->findChildren<QListView*>())if(l->inherits("KFilePlacesView"))v=l;
 auto tabAt=[&](int row){QRect r=v->visualRect(v->model()->index(row,0));QPoint p=v->viewport()->mapTo(m,QPoint(r.right()+8,r.bottom()-14));return m->grab().toImage().pixelColor(p);};
-auto sand=[](QColor c){return c.alpha()==255&&c.red()>232&&c.blue()<240&&c.red()>c.blue();};
+auto sand=[](QColor c){return c.alpha()==255&&c.red()<48&&c.green()<60;};
 int n=-1;for(int i=0;i<v->model()->rowCount();++i)if(v->model()->index(i,0).data().toString()=="Music")n=i;
 click(v->viewport(),QPointF(60,v->visualRect(v->model()->index(0,0)).bottom()-14));spin(900); // Dolphin starts where it was closed, which may be Music
 check("Music starts as glass",n>=0&&!sand(tabAt(n)));QRect r=v->visualRect(v->model()->index(n,0));click(v->viewport(),QPointF(60,r.bottom()-14));spin(900);

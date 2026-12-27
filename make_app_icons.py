@@ -303,4 +303,4 @@ def main(theme):
                 if re.match(r"(audio|video|image|text|font|package|application)-", f.name) and f.stem not in ours and not (lines / f.name).exists(): shutil.copy(f, lines / f.name)
     print(len(done), "names,", len(used), "glyphs; still Breeze:", " ".join(missing) or "none")
 if __name__ == "__main__":
-    for t in ("SandGlass", "SandGlassNight"): main(HERE / "data/icons" / t)
+    main(HERE / "data/icons/SandGlassNight")

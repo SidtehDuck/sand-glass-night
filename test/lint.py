@@ -8,7 +8,7 @@ def read(p): return pathlib.Path(p).read_text(errors="replace")
 def rgb(h): h = h.lstrip("#"); return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
 def lum(c): return sum(w * ((v / 255 / 12.92) if v / 255 <= .04045 else ((v / 255 + .055) / 1.055) ** 2.4) for w, v in zip((.2126, .7152, .0722), c))
 def contrast(a, b): x, y = sorted((lum(a), lum(b)), reverse=True); return (x + .05) / (y + .05)
-SKIP = {"lint.py", ".git", "build", "out", "deps", "__pycache__", "config", "config-night", "preview-data", "glyphs"}
+SKIP = {"lint.py", ".git", "build", "out", "deps", "__pycache__", "config", "preview-data", "glyphs"}
 def files(*ends):
     for d, dirs, names in os.walk("."):
         dirs[:] = [x for x in dirs if x not in SKIP]

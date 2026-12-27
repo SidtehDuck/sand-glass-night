@@ -3,7 +3,7 @@ python3 make_cursors.py [SOURCE] -> data/icons/SandGlass-cursors. Without Bibata
 import os, pathlib, shutil, struct, sys
 import numpy as np
 SOURCE = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else "/usr/share/icons/Bibata-Modern-Ice")
-OUT = pathlib.Path(__file__).parent / "data/icons/SandGlass-cursors"; SIZES = {24, 32, 40, 48, 64, 72, 96}
+OUT = pathlib.Path(__file__).parent / "data/icons/SandGlass-cursors"; SIZES = {24, 32, 48, 64, 96}
 DARK, TOP, LOW = np.array([13, 47, 52.]), np.array([255, 254, 250.]), np.array([176, 214, 208.])
 def paint(px):
     """Black becomes deep water, white becomes a pearl that is lit from above, real colours (the busy ring, the red of `forbidden`) are kept."""

@@ -92,20 +92,18 @@ for z in SMALL + BIG:
     jobs[(z, svg("").replace(DEFS, ORB))] = ["sand-glass-start"]
     jobs[(z, svg("").replace(DEFS, FACE))] = ["sand-glass-duck"]
     jobs[(z, svg("").replace(DEFS, CHAT))] = ["vesktop", "dev.vencord.Vesktop"]
-day = ROOT / "SandGlass"; shutil.rmtree(day, ignore_errors=True)
+theme = ROOT / "SandGlassNight"; shutil.rmtree(theme, ignore_errors=True)
 def draw(job):
     (z, picture), names = job
     data = subprocess.run(["rsvg-convert", "-w", str(z), "-h", str(z)], input=picture.encode(), capture_output=True, check=True).stdout
-    d = day / f"places/{z}"; d.mkdir(parents=True, exist_ok=True)
+    d = theme / f"places/{z}"; d.mkdir(parents=True, exist_ok=True)
     for n in names: (d / f"{n}.png").write_bytes(data)
 with ThreadPoolExecutor(8) as pool: list(pool.map(draw, jobs.items()))
-(day / "actions/22").mkdir(parents=True, exist_ok=True)
+(theme / "actions/22").mkdir(parents=True, exist_ok=True)
 for names, path in LINE.items():
-    for n in names.split(): (day / f"actions/22/{n}.svg").write_text(line(path))
+    for n in names.split(): (theme / f"actions/22/{n}.svg").write_text(line(path))
 import make_app_icons
-make_app_icons.main(day)
-night = ROOT / "SandGlassNight"; shutil.rmtree(night, ignore_errors=True); shutil.copytree(day, night, symlinks=True)
-for folder_, parent, label in ((day, "breeze", "Sand Glass"), (night, "breeze-dark", "Sand Glass Night")):
-    sizes = SMALL + BIG
-    (folder_ / "index.theme").write_text(f"[Icon Theme]\nName={label}\nInherits={parent},hicolor\nDirectories=" + ",".join(f"places/{z}" for z in sizes) + ",actions/22,apps/scalable,mimetypes/scalable\nFollowsColorScheme=true\n\n"
+make_app_icons.main(theme)
+sizes = SMALL + BIG
+(theme / "index.theme").write_text(f"[Icon Theme]\nName=Sand Glass Night\nInherits=breeze-dark,hicolor\nDirectories=" + ",".join(f"places/{z}" for z in sizes) + ",actions/22,apps/scalable,mimetypes/scalable\nFollowsColorScheme=true\n\n"
         + "".join(f"[places/{z}]\nSize={z}\nType=" + ("Fixed" if z < 256 else "Scalable\nMinSize=140\nMaxSize=512") + "\nContext=Places\n\n" for z in sizes) + "[actions/22]\nSize=22\nType=Scalable\nMinSize=16\nMaxSize=48\nContext=Actions\n\n" + "\n".join(f"[{d}/scalable]\nSize=64\nType=Scalable\nMinSize=8\nMaxSize=512\nContext={c}\n" for d, c in (("apps", "Applications"), ("mimetypes", "MimeTypes"))))
