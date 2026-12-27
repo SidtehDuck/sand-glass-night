@@ -1,17 +1,19 @@
 #!/bin/bash
-# desktop/parts install|remove [PART,PART...] : single pieces of Sand Glass, for ./install --only and ./uninstall --only.
-# icons, cursors, colours, konsole. Ready-made files only: nothing is compiled, no login is needed. `remove` without a list takes back all of them.
+# desktop/parts install|remove [PART,PART...] [FOR THE WIDGET...] : single pieces of Sand Glass, for ./install --only and ./uninstall --only.
+# icons, cursors, colours, konsole, and the widgets clock, todo, board, which take what desktop/clock and the like take. Ready-made files only: nothing is compiled, no login is needed. `remove` without a list takes back all of them.
 set -euo pipefail
 here=$(dirname "$(dirname "$(readlink -f "$0")")"); export HOME=${SG_HOME:-$HOME}
 [ -z "${SG_HOME:-}" ] || export XDG_CONFIG_HOME=$HOME/.config XDG_DATA_HOME=$HOME/.local/share
 share=${XDG_DATA_HOME:-$HOME/.local/share}; state=$HOME/.local/state/sand-glass/parts # holds what was set before, one file per piece
-action=${1:-}; list=${2:-}
+action=${1:-}; list=${2:-}; shift $(($# < 2 ? $# : 2)); all="icons, cursors, colours, konsole, clock, todo, board"
 [ "$action" = install ] || [ "$action" = remove ] || { sed -n '2,3s/^# //p' "$0"; exit 1; }
 [ -n "$list" ] || [ "$action" = install ] || list=$(ls "$state" 2>/dev/null || true)
 list=${list//,/ }; list=${list//colors/colours}
-[ -n "${list// /}" ] || { echo "Which piece? icons, cursors, colours, konsole; several with commas."; exit 1; }
-for p in $list; do case $p in icons|cursors|colours|konsole) ;; *) echo "There is no piece called $p. There are: icons, cursors, colours, konsole."; exit 1;; esac; done
-[ "$action" = remove ] || [ ! -d "$HOME/.local/lib/sand-glass" ] || { echo "The full theme is installed already, with all the pieces."; exit 1; }
+[ -n "${list// /}" ] || { echo "Which piece? $all; several with commas."; exit 1; }
+for p in $list; do case $p in icons|cursors|colours|konsole) theme=1;; clock|todo|board) widgets="${widgets:-} $p";; *) echo "There is no piece called $p. There are: $all."; exit 1;; esac; done
+[ $# = 0 ] || [ "$(wc -w <<< "${widgets:-}")" = 1 ] || { echo "A file, a place or a screen goes with one widget at a time."; exit 1; }
+full=; [ ! -d "$HOME/.local/lib/sand-glass" ] || full=1
+[ "$action" = remove ] || [ -z "$full" ] || [ -z "${theme:-}" ] || { echo "The full theme is installed already, with all the pieces."; exit 1; }
 
 get() { kreadconfig6 --file "$1" --group "$2" --key "$3" --default "$4"; }
 use() { # PIECE NAME : switch to it at once
@@ -23,8 +25,21 @@ use() { # PIECE NAME : switch to it at once
     colours) plasma-apply-colorscheme "$2" >/dev/null ;;
   esac
 }
+for p in ${widgets:-}; do
+  to=$share/plasma/plasmoids/org.sandglass.$p
+  if [ "$action" = install ]; then
+    [ -z "${SG_HOME:-}" ] || { echo "$p: needs the desktop that runs, not SG_HOME."; continue; }
+    [ -n "$full" ] || { mkdir -p "$state"; touch "$state/$p"; } # with the full theme, ./uninstall takes them anyway
+    rm -rf "$to"; "$here/desktop/$p" "$@" || echo "$p: installed, but not on the desktop. Try: desktop/$p"
+  elif [ -d "$to" ]; then
+    "$here/desktop/$p" --remove >/dev/null 2>&1 || true
+    rm -rf "$to" "$state/$p"; echo "$p: gone."
+    [ -n "$full" ] || ls -d "$share"/plasma/plasmoids/org.sandglass.* >/dev/null 2>&1 || rm -rf "$share/fonts/sand-glass"
+  else rm -f "$state/$p"; echo "$p: was not installed."; fi
+done
 for p in $list; do
   case $p in
+    clock|todo|board) continue ;;
     icons)   from=data/icons/SandGlassNight to=$share/icons/SandGlassNight name=SandGlassNight before=$(get kdeglobals Icons Theme breeze) ;;
     cursors) from=data/icons/SandGlass-cursors to=$share/icons/SandGlass-cursors name=SandGlass-cursors before=$(get kcminputrc Mouse cursorTheme breeze_cursors) ;;
     colours) from=SandGlassNight.colors to=$share/color-schemes/SandGlassNight.colors name=SandGlassNight before=$(get kdeglobals General ColorScheme BreezeLight) ;;

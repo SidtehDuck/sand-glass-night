@@ -2,7 +2,5 @@
 # A whole screen of the wallpaper: clock, the open tasks of a Markdown file by project, processor, graphics card, memory and network.
 # An extra, as desktop/todo is: this adds it. Its settings (names of projects, weather, glass): right click on it.
 usage() { echo 'desktop/board [FILE.md] [--screen laptop|all|NAME] [--remove]'; }
-here=$(dirname "$(readlink -f "$0")"); . "$here/widget"
-to=${XDG_DATA_HOME:-$HOME/.local/share}/plasma/plasmoids/org.sandglass.board
-[ -d "$to" ] || [[ " $* " =~ " --remove "|" --help "|" -h " ]] || { mkdir -p "${to%/*}"; cp -rL "$here/../board" "$to"; } # -L: it shares files with the clock and the list
+. "$(dirname "$(readlink -f "$0")")/widget"
 widget org.sandglass.board board file "0, 0, s.width, s.height" "$@"

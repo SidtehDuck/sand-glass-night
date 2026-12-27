@@ -2,7 +2,5 @@
 # Put the open tasks of a Markdown file on the wallpaper, on the glass of the clock. Its "- [ ]" lines are the tasks, its "## " lines the headings.
 # An extra for people who keep such a file already: ./install leaves it out, the first run of this adds it. Its settings: right click on it.
 usage() { echo 'desktop/todo [FILE.md] [--screen laptop|all|NAME] [--remove]'; }
-here=$(dirname "$(readlink -f "$0")"); . "$here/widget"
-to=${XDG_DATA_HOME:-$HOME/.local/share}/plasma/plasmoids/org.sandglass.todo
-[ -d "$to" ] || [[ " $* " =~ " --remove "|" --help "|" -h " ]] || { mkdir -p "${to%/*}"; cp -r "$here/../todo" "$to"; }
+. "$(dirname "$(readlink -f "$0")")/widget"
 widget org.sandglass.todo list file "s.width * .97 - 336 * s.height / 1080, s.height * .1, s.height * .311, s.height * .56" "$@"

@@ -52,9 +52,10 @@ Log out and in. Your look from before is saved first; `./uninstall` and another 
 git clone https://github.com/SidtehDuck/sand-glass-night.git
 cd sand-glass-night
 ./install --only icons          # or cursors, colours, konsole; several with commas: icons,cursors
+./install --only clock "London"  # a widget for the wallpaper; or todo, board, with a Markdown file of your tasks
 ./uninstall --only icons        # and back to what you had
 ```
-These need Plasma 6 but not this exact version, and no `./build.sh`, no Union, no login: they show at once. The glass windows, title bars and start menu only come together, with the full install above.
+These need Plasma 6 but not this exact version, and no `./build.sh`, no Union, no login: they show at once. (The widgets are only tested on 6.8.4, and take on their font at the next login.) The glass windows, title bars and start menu only come together, with the full install above.
 
 Then, if you like:
 ```sh
@@ -76,7 +77,9 @@ The shortcuts on Firefox's new tab are white silhouettes on glass. Add your own 
 
 No root is needed except for the login screen: everything lives in `~/.local` and `~/.config`.
 
-### An extra, if you keep your tasks in a Markdown file
+### Extras, if you keep your tasks in a Markdown file
+![The board: clock, tasks by project and system load](docs/board.png)
+
 `desktop/todo ~/notes/todo.md` puts them on the wallpaper, on the same glass. `./install` leaves this out; you need a file with `- [ ]` lines of your own. It shows those lines under their `## ` headings and looks at it every ten seconds. A click ticks a task in the file; it stays for eight seconds, so that a second click can take it back. A click on the title opens the file. `--screen` and `--remove` work as for the clock.
 
 `desktop/board ~/notes/todo.md --screen laptop` fills a whole screen instead, for a second monitor or the laptop beside one: clock and weather, the same tasks grouped by project, and dotted graphs of processor, graphics card, memory and network. `- [ ] Task → [[Project]]` puts a task under that project, an indented line below it is shown as its detail. A click on a heading at the top right shows only its tasks, a second click all of them again; Done shows the ticked ones, with the date if the line ends in one like `2026-12-27`. Right click on it to give projects shorter names, choose the place for the weather, list folders to open with one click or change the glass. Widgets cannot overlap, so take the clock and the list off that screen first.

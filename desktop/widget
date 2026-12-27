@@ -1,4 +1,4 @@
-# Sourced by clock and todo: puts their widget on the wallpaper, changes it or takes it away.
+# Sourced by clock, todo and board: puts their widget on the wallpaper, changes it or takes it away.
 # widget ID NAME KEY AREA ARGUMENTS... : KEY is the setting that takes the plain argument, AREA is "x, y, width, height" in terms of the screen s.
 # --screen laptop shows it on the built-in screen only, --screen DP-1 only there, --screen all on every one; without it, it goes on the main screen.
 # Plasma hands desktops from screen to screen as monitors come and go, so --screen places it on all of them and the widget hides where it is not wanted.
@@ -13,6 +13,10 @@ widget() {
     *) value=$1; shift ;;
   esac; done
   if [ "$key" = file ] && [ -n "$value" ]; then value=$(realpath -e -- "$value") || exit 1; fi
+  local top share to; top=$(dirname "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"); share=${XDG_DATA_HOME:-$HOME/.local/share}; to=$share/plasma/plasmoids/$id
+  if ! $remove && [ ! -d "$to" ]; then # the first time; -L because the board shares files with the other two
+    mkdir -p "${to%/*}" "$share/fonts/sand-glass"; cp -rL "$top/${id##*.}" "$to"; cp "$top"/fonts/* "$share/fonts/sand-glass/"
+  fi
   qdbus=$(command -v qdbus6 || command -v qdbus-qt6 || command -v qdbus) || { echo "qdbus6 is missing"; exit 1; }
   "$qdbus" org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript '
 const value = '"$(text "$value")"', screen = '"$(text "$screen")"', id = "'$id'", name = "'$name'";

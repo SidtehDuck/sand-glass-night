@@ -1,6 +1,6 @@
 #!/bin/bash
 # ./uninstall [LOOK] : bring back the look saved before the first install (or LOOK, see kde-look list) and remove what ./install added.
-# ./uninstall --only icons,cursors,colours,konsole : take back pieces that ./install --only added.
+# ./uninstall --only icons,clock and so on : take back pieces that ./install --only added.
 # Your own files stay, and so do the saved looks in ~/backups/looks. Log out and in afterwards.
 set -euo pipefail
 here=$(dirname "$(readlink -f "$0")"); home=${SG_HOME:-$HOME}; look=${1:-before-sand-glass}

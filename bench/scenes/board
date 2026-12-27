@@ -1,0 +1,35 @@
+# the board with made-up tasks. Its graphs run faster here, so that they are full after a minute; WAIT=60 LIMIT=70
+d=$HOME/Documents; mkdir -p "$d"
+cat > "$d/todo.md" <<'T'
+## Today
+- [ ] Water the ferns → [[Garden]]
+  The big one by the window is thirsty
+- [ ] Book the ferry → [[Coast trip]]
+  Early one, before the wind picks up
+- [ ] Fix the squeaky brake → [[Bicycle]]
+
+## Next
+- [ ] Order tomato seeds → [[Garden]]
+- [ ] Print the tide tables → [[Coast trip]]
+  Two copies, one stays in the car
+- [ ] Record rain on the tin roof → [[Field sounds]]
+  Needs a proper storm
+- [ ] Oil the chain → [[Bicycle]]
+
+## Later
+- [ ] Build a second raised bed → [[Garden]]
+- [ ] Label the old tapes → [[Field sounds]]
+- [ ] Find a map from before the harbour → [[Coast trip]]
+- [x] Sharpen the pruning shears → [[Garden]] 2026-12-26
+T
+/usr/bin/ksystemstats & sleep 1
+sed -i 's/step: 2000/step: 500/' "$root/board/contents/ui/Machine.qml"
+"$root/desktop/board" "$d/todo.md"
+shell 'desktops().forEach(d=>d.widgets("org.sandglass.board").forEach(w=>{w.currentConfigGroup=["General"];w.writeConfig("city","London");w.writeConfig("places","Downloads = '"$HOME"'/Downloads; Pictures = '"$HOME"'/Pictures; Music = '"$HOME"'/Music")}))'
+for n in 1 2 3; do nice python3 -c "
+import time, math
+t = time.time()
+while time.time() - t < 60:
+    a = time.time(); share = .5 + .45 * math.sin((a - t) / 3 + $n)
+    while time.time() - a < .1 * share: pass
+    time.sleep(.1 * (1 - share))" & done

@@ -1,12 +1,12 @@
 #!/bin/bash
 # ./install [--no-apps] [WALLPAPER] : put Sand Glass Night in the home folder and switch to it at the next login. Little is visible before that.
 # --no-apps styles only the desktop and leaves the settings of all applications alone. That is remembered; --apps styles them again.
-# ./install --only icons,cursors,colours,konsole : just these pieces, at once, without ./build.sh. ./uninstall --only takes them back.
+# ./install --only icons,cursors,colours,konsole,clock : just these pieces, at once, without ./build.sh; also todo and board. ./uninstall --only takes them back.
 # Run ./build.sh first. The look before the first install is saved; back to it: kde-look restore before-sand-glass
 set -euo pipefail
 here=$(dirname "$(readlink -f "$0")"); home=${SG_HOME:-$HOME}
 lib=$home/.local/lib/sand-glass; share=$home/.local/share; conf=$home/.config
-if [ "${1:-}" = --only ]; then exec "$here/desktop/parts" install "${2:-}"; fi
+if [ "${1:-}" = --only ]; then exec "$here/desktop/parts" install "${@:2}"; fi
 wall=; apps=; [ -e "$lib/no-apps" ] || apps=1
 for a in "$@"; do case $a in
   --no-apps) apps=;; --apps) apps=1;; -*) sed -n '2,6s/^# //p' "$0"; [ "$a" = --help ] || [ "$a" = -h ]; exit;;
