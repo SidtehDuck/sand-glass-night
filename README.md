@@ -24,6 +24,7 @@ This is not a set of dotfiles. Two parts are compiled against the installed Plas
 | `menu/` | the start menu, a fork of Kickoff |
 | `clock/` | the clock for the wallpaper, a Plasma widget |
 | `todo/` | an extra: a to-do list for the wallpaper, not installed by default |
+| `board/` | an extra: a whole screen with clock, tasks by project and system load, not installed by default |
 | `desktop/` | Firefox, Vesktop, Konsole, Kate, VS Code, VSCodium, Obsidian, mpv, Claude Code, btop, cava, fastfetch, nvim, yazi, lazygit, and the scripts that switch it all on |
 
 ## What it needs
@@ -77,6 +78,8 @@ No root is needed except for the login screen: everything lives in `~/.local` an
 
 ### An extra, if you keep your tasks in a Markdown file
 `desktop/todo ~/notes/todo.md` puts them on the wallpaper, on the same glass. `./install` leaves this out; you need a file with `- [ ]` lines of your own. It shows those lines under their `## ` headings and looks at it every ten seconds. A click ticks a task in the file; it stays for eight seconds, so that a second click can take it back. A click on the title opens the file. `--screen` and `--remove` work as for the clock.
+
+`desktop/board ~/notes/todo.md --screen laptop` fills a whole screen instead, for a second monitor or the laptop beside one: clock and weather, the same tasks grouped by project, and dotted graphs of processor, graphics card, memory and network. `- [ ] Task → [[Project]]` puts a task under that project, an indented line below it is shown as its detail. Right click on it to give projects shorter names, choose the place for the weather or change the glass. Widgets cannot overlap, so take the clock and the list off that screen first.
 
 ## If something goes wrong
 - A login that does not finish, or a Plasma update, makes the next login use plain Breeze by itself. `~/.local/state/sand-glass/status` says why. After an update: `./build.sh && ./install`; it fetches the new Union by itself.

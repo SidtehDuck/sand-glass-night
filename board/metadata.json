@@ -1,0 +1,13 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [{ "Name": "Sand Glass" }],
+        "Category": "System Information",
+        "Description": "A whole screen: clock, tasks by project, and what the processor, graphics card, memory and network are doing",
+        "Icon": "view-dashboard",
+        "Id": "org.sandglass.board",
+        "License": "GPL-3.0-or-later",
+        "Name": "Sand Glass Board"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

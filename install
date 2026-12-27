@@ -46,7 +46,7 @@ for t in SandGlassNight SandGlass-cursors; do rm -rf "$share/icons/$t"; cp -r "$
 cp -r "$here/data/plasma/sand-glass-night" "$share/plasma/desktoptheme/"
 mkdir -p "$share/plasma/plasmoids"; rm -rf "$share/plasma/plasmoids/org.sandglass.menu"; cp -r "$here/menu" "$share/plasma/plasmoids/org.sandglass.menu"
 rm -rf "$share/plasma/plasmoids/org.sandglass.clock"; cp -r "$here/clock" "$share/plasma/plasmoids/org.sandglass.clock"
-if [ -d "$share/plasma/plasmoids/org.sandglass.todo" ]; then rm -rf "$share/plasma/plasmoids/org.sandglass.todo"; cp -r "$here/todo" "$share/plasma/plasmoids/org.sandglass.todo"; fi # an extra: only desktop/todo adds it
+for extra in todo board; do to=$share/plasma/plasmoids/org.sandglass.$extra; if [ -d "$to" ]; then rm -rf "$to"; cp -rL "$here/$extra" "$to"; fi; done # extras: only desktop/todo and desktop/board add them
 cp "$here/SandGlassNight.colors" "$share/color-schemes/"
 cp "$here"/fonts/* "$share/fonts/sand-glass/"
 cp "$here"/data/org.kde.syntax-highlighting/themes/* "$share/org.kde.syntax-highlighting/themes/"

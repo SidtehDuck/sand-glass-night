@@ -2,6 +2,10 @@
 
 Sand Glass Night, versioned by the major requests that shaped it.
 
+## 1.1.0 - 2026-12-27: the board
+- `desktop/board FILE.md` fills a whole screen of the wallpaper: a large clock with date and weather, the tasks of a Markdown file grouped by project, and graphs of processor, graphics card (with VRAM), memory and network with temperatures. It is an extra, like the to-do list.
+- Tasks can carry a detail: an indented line below them. The to-do list and the board read the file with the same code.
+
 ## 1.0.9 - 2026-12-27: leaner
 - Gone: the day icon set (a copy of the night one), the day preview, the old flat panel, four fonts that were not used, `desktop/font`, helpers from development. `./install` also removes them where an earlier version put them.
 - `./try` opens the night theme without `--dark`. Busy cursors are a quarter smaller. The clock and the to-do list share one script.

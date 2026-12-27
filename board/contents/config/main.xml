@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0 http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
+  <kcfgfile name=""/>
+  <group name="General">
+    <!-- a Markdown file, as in the to-do list; "→ [[Note]]" at the end of a task is its project -->
+    <entry name="file" type="String"><default></default></entry>
+    <!-- "Note = Shown name", separated by semicolons -->
+    <entry name="names" type="String"><default></default></entry>
+    <entry name="screen" type="String"><default></default></entry>
+    <entry name="city" type="String"><default></default></entry>
+    <entry name="hour12" type="Bool"><default>false</default></entry>
+    <entry name="tint" type="Int"><default>62</default><min>0</min><max>90</max></entry>
+  </group>
+</kcfg>
