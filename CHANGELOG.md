@@ -2,6 +2,11 @@
 
 Sand Glass Night, versioned by the major requests that shaped it.
 
+## 1.0.8 - 2026-12-27: single pieces
+- `./install --only icons,cursors,colours,konsole` installs just these, at once: nothing to compile, no login, any Plasma 6. `./uninstall --only` brings back what was set before.
+- The to-do list is an extra now: `./install` leaves it out, `desktop/todo FILE.md` adds it.
+- New pictures: Dolphin in a folder of its sidebar.
+
 ## 1.0.7 - 2026-12-27: a to-do list for the wallpaper
 - `desktop/todo FILE.md` puts the open tasks of a Markdown file on the clock's glass. A click ticks a task in the file. It is optional, like the clock, and takes the same `--screen` and `--remove`.
 

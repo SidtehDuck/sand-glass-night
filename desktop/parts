@@ -1,0 +1,44 @@
+#!/bin/bash
+# desktop/parts install|remove [PART,PART...] : single pieces of Sand Glass, for ./install --only and ./uninstall --only.
+# icons, cursors, colours, konsole. Ready-made files only: nothing is compiled, no login is needed. `remove` without a list takes back all of them.
+set -euo pipefail
+here=$(dirname "$(dirname "$(readlink -f "$0")")"); export HOME=${SG_HOME:-$HOME}
+[ -z "${SG_HOME:-}" ] || export XDG_CONFIG_HOME=$HOME/.config XDG_DATA_HOME=$HOME/.local/share
+share=${XDG_DATA_HOME:-$HOME/.local/share}; state=$HOME/.local/state/sand-glass/parts # holds what was set before, one file per piece
+action=${1:-}; list=${2:-}
+[ "$action" = install ] || [ "$action" = remove ] || { sed -n '2,3s/^# //p' "$0"; exit 1; }
+[ -n "$list" ] || [ "$action" = install ] || list=$(ls "$state" 2>/dev/null || true)
+list=${list//,/ }; list=${list//colors/colours}
+[ -n "${list// /}" ] || { echo "Which piece? icons, cursors, colours, konsole; several with commas."; exit 1; }
+for p in $list; do case $p in icons|cursors|colours|konsole) ;; *) echo "There is no piece called $p. There are: icons, cursors, colours, konsole."; exit 1;; esac; done
+[ "$action" = remove ] || [ ! -d "$HOME/.local/lib/sand-glass" ] || { echo "The full theme is installed already, with all the pieces."; exit 1; }
+
+get() { kreadconfig6 --file "$1" --group "$2" --key "$3" --default "$4"; }
+use() { # PIECE NAME : switch to it at once
+  case $1 in
+    icons) local tool; for tool in /usr/lib/plasma-changeicons /usr/libexec/plasma-changeicons /usr/lib/*/libexec/plasma-changeicons; do
+             [ -x "$tool" ] && "$tool" "$2" >/dev/null 2>&1 && [ "$(get kdeglobals Icons Theme "")" = "$2" ] && return; done
+           kwriteconfig6 --notify --file kdeglobals --group Icons --key Theme "$2"; echo "Apps that are open show the icons after a restart." ;;
+    cursors) plasma-apply-cursortheme "$2" >/dev/null 2>&1 ;;
+    colours) plasma-apply-colorscheme "$2" >/dev/null ;;
+  esac
+}
+for p in $list; do
+  case $p in
+    icons)   from=data/icons/SandGlassNight to=$share/icons/SandGlassNight name=SandGlassNight before=$(get kdeglobals Icons Theme breeze) ;;
+    cursors) from=data/icons/SandGlass-cursors to=$share/icons/SandGlass-cursors name=SandGlass-cursors before=$(get kcminputrc Mouse cursorTheme breeze_cursors) ;;
+    colours) from=SandGlassNight.colors to=$share/color-schemes/SandGlassNight.colors name=SandGlassNight before=$(get kdeglobals General ColorScheme BreezeLight) ;;
+    konsole) from=desktop/konsole/SandGlassNight.colorscheme to=$share/konsole/SandGlassNight.colorscheme name= before= ;;
+  esac
+  if [ "$action" = install ]; then
+    mkdir -p "$(dirname "$to")" "$state"; rm -rf "$to"; cp -r "$here/$from" "$to"
+    [ -e "$state/$p" ] || echo "$before" > "$state/$p"
+    if [ $p = konsole ]; then echo "konsole: installed. Choose it in Konsole: Settings > Edit Current Profile > Appearance > Sand Glass Night."
+    else use $p $name && echo "$p: on." || echo "$p: installed, but not switched on. Choose Sand Glass Night in System Settings."; fi
+  elif [ -e "$state/$p" ]; then
+    old=$(cat "$state/$p")
+    if [ $p != konsole ] && [ "$before" = "$name" ]; then use $p "$old" || echo "$p: $old could not be set again. Choose another in System Settings."; fi # something else chosen since stays
+    rm -rf "$to" "$state/$p"; echo "$p: gone."
+  else echo "$p: was not installed on its own."; fi
+done
+rmdir "$state" 2>/dev/null || true

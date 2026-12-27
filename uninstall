@@ -1,12 +1,16 @@
 #!/bin/bash
 # ./uninstall [LOOK] : bring back the look saved before the first install (or LOOK, see kde-look list) and remove what ./install added.
+# ./uninstall --only icons,cursors,colours,konsole : take back pieces that ./install --only added.
 # Your own files stay, and so do the saved looks in ~/backups/looks. Log out and in afterwards.
 set -euo pipefail
 here=$(dirname "$(readlink -f "$0")"); home=${SG_HOME:-$HOME}; look=${1:-before-sand-glass}
+if [ "${1:-}" = --only ]; then exec "$here/desktop/parts" remove "${2:-}"; fi
+if [ $# = 0 ] && [ ! -d "$home/.local/lib/sand-glass" ] && [ -d "$home/.local/state/sand-glass/parts" ]; then exec "$here/desktop/parts" remove; fi # only pieces were installed
 [ -f "$home/backups/looks/$look/SHA256SUMS" ] || { echo "There is no saved look called $look. Give the name of one: ./uninstall NAME"; ls "$home/backups/looks" 2>/dev/null || true; exit 1; }
 rm -f "$home/.config/autostart/sand-glass-ok.desktop" # tells kde-look that the app themes go too
 HOME=$home "$here/desktop/kde-look" restore "$look"
 HOME=$home python3 -I "$here/desktop/remove.py"
+[ ! -d "$home/.local/state/sand-glass/parts" ] || "$here/desktop/parts" remove # pieces from before the full theme
 share=$home/.local/share
 rm -rf "$home/.local/lib/sand-glass" "$home/.local/state/sand-glass" "$share"/union/styles/sand-glass{,-night} "$share"/icons/{SandGlass,SandGlassNight,SandGlass-cursors} \
   "$share"/plasma/desktoptheme/sand-glass-{night,calm} "$share"/plasma/plasmoids/org.sandglass.{menu,clock,todo} "$share/fonts/sand-glass"

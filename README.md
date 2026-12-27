@@ -23,7 +23,7 @@ This is not a set of dotfiles. Two parts are compiled against the installed Plas
 | `data/` | icons, cursors, Plasma theme, editor colours. Generated |
 | `menu/` | the start menu, a fork of Kickoff |
 | `clock/` | the clock for the wallpaper, a Plasma widget |
-| `todo/` | a to-do list for the wallpaper, a Plasma widget |
+| `todo/` | an extra: a to-do list for the wallpaper, not installed by default |
 | `desktop/` | Firefox, Vesktop, Konsole, Kate, VS Code, VSCodium, Obsidian, mpv, Claude Code, btop, cava, fastfetch, nvim, yazi, lazygit, and the scripts that switch it all on |
 
 ## What it needs
@@ -46,20 +46,26 @@ Log out and in. Your look from before is saved first; `./uninstall` and another 
 
 `./install` also styles the applications listed above. `./install --no-apps` leaves the settings of all of them alone and does only the desktop: windows, icons, cursors, colours, font, start menu. The choice is remembered for the next `./install`; `--apps` adds the styles after all. To take away app styles that are already there, use `./uninstall`, then install again. `./install PICTURE` uses another wallpaper than the one in here for the lock screen and Firefox.
 
+### Just want one piece?
+```sh
+git clone https://github.com/SidtehDuck/sand-glass-night.git
+cd sand-glass-night
+./install --only icons          # or cursors, colours, konsole; several with commas: icons,cursors
+./uninstall --only icons        # and back to what you had
+```
+These need Plasma 6 but not this exact version, and no `./build.sh`, no Union, no login: they show at once. The glass windows, title bars and start menu only come together, with the full install above.
+
 Then, if you like:
 ```sh
 desktop/taskbar                      # the short centred task bar, as a new panel
 desktop/clock "London"               # a glass clock on the wallpaper: time, date, weather, load
 desktop/clock --screen laptop        # only on the laptop's own screen; or DP-1 and the like, or all
 desktop/clock --remove               # and away again
-desktop/todo ~/notes/todo.md         # the open tasks of a Markdown file, on the same glass; --screen and --remove as above
 desktop/login-screen                 # the login screen (SDDM with Breeze), asks for sudo
 ```
 The clock is not there unless you add it. Right click on it for its settings: screen, 12 or 24 hours, date, weather, load, how clear the glass is, dark text. In Edit Mode it can be moved and resized. Plasma keeps a desktop per screen, so after connecting a new monitor run the `--screen` line once more.
 
 It takes a city or `"latitude, longitude"` and asks [Open-Meteo](https://open-meteo.com) for the weather there (CC BY 4.0); without a place it shows none and sends nothing. The two lines at its lower edge are processor and memory, with numbers under the pointer.
-
-The to-do list shows the `- [ ]` lines of the file under their `## ` headings and looks at it every ten seconds. A click ticks a task in the file; it stays for eight seconds, so that a second click can take it back. A click on the title opens the file.
 
 The desktop wallpaper is set by hand: `wallpaper/greenlive.png`, or `greenlive.mp4` with a video wallpaper plugin such as Smart Video Wallpaper Reborn. All colours were taken from it.
 
@@ -68,6 +74,9 @@ Colours, font, icons and app styles are set once, at the first login after `./in
 The shortcuts on Firefox's new tab are white silhouettes on glass. Add your own sites in `~/.config/sand-glass/sites.txt` (format: `desktop/newtab_sites.txt`) and run `./install` again.
 
 No root is needed except for the login screen: everything lives in `~/.local` and `~/.config`.
+
+### An extra, if you keep your tasks in a Markdown file
+`desktop/todo ~/notes/todo.md` puts them on the wallpaper, on the same glass. `./install` leaves this out; you need a file with `- [ ]` lines of your own. It shows those lines under their `## ` headings and looks at it every ten seconds. A click ticks a task in the file; it stays for eight seconds, so that a second click can take it back. A click on the title opens the file. `--screen` and `--remove` work as for the clock.
 
 ## If something goes wrong
 - A login that does not finish, or a Plasma update, makes the next login use plain Breeze by itself. `~/.local/state/sand-glass/status` says why. After an update: `./build.sh && ./install`; it fetches the new Union by itself.
