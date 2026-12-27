@@ -1,3 +1,7 @@
-dolphin --new-window "$root" & systemsettings & SIZE=10 term editor nvim -c 'set nowrap' -c 'normal 292Gzt6j' "$root/kwin-glass/src/blur.cpp"
+# a folder from the sidebar, so that its row flows into the page; made-up files
+d=$HOME/Documents; mkdir -p "$d"/{Budget,Garden,Letters,Recipes,Sketches,Travel}
+touch "$d"/{"Coast road.gpx","Field recording.flac",Itinerary.pdf,"Night sky.svg",Notes.md,"Packing list.txt","Rain loop.mp4",Reading.epub,Savings.ods,"Slides.odp",tides.py,"Trip plan.odt",archive.zip}
+n=0; for f in "$d"/*.*; do n=$((n+1)); [[ $f = *.pdf ]] || truncate -s $((n*n*37000)) "$f"; done # an empty PDF keeps its icon, a blank one gets a white preview
+dolphin --new-window "$d" & systemsettings & SIZE=10 term editor nvim -c 'set nowrap' -c 'normal 292Gzt6j' "$root/kwin-glass/src/blur.cpp"
 sleep 6
 place "dolphin:[60,60,1080,680], systemsettings:[860,280,1000,680], editor:[180,560,820,420]"
