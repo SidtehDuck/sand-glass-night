@@ -3,6 +3,7 @@
 Sand Glass Night, versioned by the major requests that shaped it.
 
 ## 1.1.0 - 2026-12-27: the board
+- The headings at the top right are filters, with one for finished tasks. Only the title opens the file.
 - Folders along the bottom of its tasks open with one click; one on a drive that is not mounted is dimmed.
 - `desktop/board FILE.md` fills a whole screen of the wallpaper: a large clock with date and weather, the tasks of a Markdown file grouped by project, and graphs of processor, graphics card (with VRAM), memory and network with temperatures. It is an extra, like the to-do list.
 - Tasks can carry a detail: an indented line below them. The to-do list and the board read the file with the same code.

@@ -54,6 +54,7 @@ PlasmoidItem {
             date: clock.dateTime.toLocaleDateString(Qt.locale(), "dddd d MMMM")
             weather: forecast.now
             tasks: list.open
+            finished: list.done
             names: { // Plasma's JavaScript has no Object.fromEntries
                 const out = {}
                 Plasmoid.configuration.names.split(";").map(n => n.split("=").map(s => s.trim())).forEach(n => { if (n.length === 2 && n[1]) out[n[0]] = n[1] })

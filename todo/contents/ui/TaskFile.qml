@@ -40,16 +40,19 @@ Item {
         }
     }
 
-    /// { text, detail, section, project, done, line, number }. The detail is what stands indented below a task, the project the wiki link after its arrow.
-    readonly property var open: {
+    /// { text, detail, section, project, done, date, archived, line, number }. The detail is what stands indented below a task, the project the wiki link after its arrow.
+    /// A date at the end of the line is when it was done; archived ones stand under a heading "Done".
+    readonly property var open: every.filter(t => !t.done || ticked[t.text] && !t.archived)
+    readonly property var done: every.filter(t => t.done)
+    readonly property var every: {
         const out = []; let section = "", last = null
         content.split("\n").forEach((raw, number) => {
             const line = raw.replace(/\r$/, ""), h = line.match(/^#{2,}\s+(.+)/), t = line.match(/^\s*[-*+] \[([ xX])\] (.+)/)
             if (h) section = h[1]
             if (!t) { if (last && /^\s+\S/.test(line)) last.detail = (last.detail + " " + plain(line)).trim(); else last = null; return }
             const done = t[1] !== " ", text = plain(t[2])
-            last = { text, detail: "", section, project: t[2].match(/→\s*\[\[([^\]|]*)/)?.[1].trim() ?? "", done, line, number }
-            if (!done || ticked[text]) out.push(last)
+            last = { text: text.replace(/\s*[·,(]?\s*\d{4}-\d\d-\d\d\)?$/, done ? "" : "$&"), detail: "", section, project: t[2].match(/→\s*\[\[([^\]|]*)/)?.[1].trim() ?? "", done, date: t[2].match(/(\d{4}-\d\d-\d\d)\s*$/)?.[1] ?? "", archived: /^done$/i.test(section), line, number }
+            out.push(last)
         })
         return out
     }

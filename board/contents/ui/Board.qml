@@ -9,6 +9,8 @@ Item {
     property string date
     property var weather: null          // { glyph, temperature, text } or null
     property var tasks: []              // see TaskFile
+    property var finished: []           // the same for tasks that are done
+    property string filter: ""          // a section, "\n" for the finished ones, or empty for everything open
     property var names: ({})            // project -> name to show
     property string note                // shown when there are no tasks
     property var gauges: []             // { name, model, figure, second, secondColor, values, below, most, foot, footValue, share }
@@ -52,11 +54,16 @@ Item {
         backdrop: board.backdrop; tint: board.tint; unit: board.unit
         x: 640 * board.unit; y: board.edge; width: board.width - x - board.edge; height: strip.y - y - 24 * board.unit
 
+        readonly property bool past: board.filter === "\n"
+        readonly property var chips: sections.concat(board.finished.length ? [{ name: "\n", count: board.finished.length }] : [])
+        readonly property bool filtered: chips.some(c => c.name === board.filter) // the last task of a section may just have gone
+        readonly property var visibleTasks: !filtered ? board.tasks : past ? board.finished : board.tasks.filter(t => t.section === board.filter)
+
         /// Projects in the order of their most urgent task, tasks without one last; each goes to the column that is shortest so far.
         readonly property int columns: Math.max(1, Math.floor((width - 2 * pad) / (340 * board.unit)))
         readonly property var laid: {
             const groups = [], misc = { name: i18n("Misc"), tasks: [] }
-            board.tasks.forEach(t => {
+            visibleTasks.forEach(t => {
                 if (!t.project) return misc.tasks.push(t)
                 const name = board.names[t.project] ?? t.project
                 let g = groups.find(g => g.name === name)
@@ -81,20 +88,33 @@ Item {
         Item {
             id: head
             x: sheet.pad; y: 22 * board.unit; width: sheet.width - 2 * sheet.pad; height: 34 * board.unit
-            Label { text: i18n("To do"); font { pixelSize: 24 * board.unit; weight: 600 } anchors.verticalCenter: parent.verticalCenter }
+            Label { id: title; text: i18n("To do"); font { pixelSize: 24 * board.unit; weight: 600 } anchors.verticalCenter: parent.verticalCenter
+                    HoverHandler { cursorShape: Qt.PointingHandCursor }
+                    TapHandler { onTapped: board.opened() } }
             Row {
-                anchors { right: parent.right; verticalCenter: parent.verticalCenter } spacing: 22 * board.unit
-                Repeater { model: sheet.sections
-                    Label { required property var modelData; required property int index
-                            text: modelData.name + "  " + modelData.count; color: index ? board.ink : board.warm; opacity: index ? .75 : 1 } }
+                anchors { right: parent.right; verticalCenter: parent.verticalCenter } spacing: 2 * board.unit; rightPadding: -12 * board.unit
+                Repeater { model: sheet.chips
+                    Rectangle {
+                        id: chip
+                        required property var modelData
+                        required property int index
+                        readonly property bool chosen: sheet.filtered && modelData.name === board.filter
+                        objectName: "chip" + index
+                        width: said.width + 24 * board.unit; height: 34 * board.unit; radius: height / 2
+                        color: Qt.alpha(board.ink, chosen ? .2 : point.hovered ? .1 : 0)
+                        Label { id: said; anchors.centerIn: parent; text: (chip.modelData.name === "\n" ? i18n("Done") : chip.modelData.name) + "  " + chip.modelData.count
+                                color: chip.index || chip.modelData.name === "\n" ? board.ink : board.warm; opacity: chip.chosen || point.hovered || !chip.index ? 1 : .75 }
+                        HoverHandler { id: point; cursorShape: Qt.PointingHandCursor }
+                        TapHandler { onTapped: { flick.contentY = 0; board.filter = chip.chosen ? "" : chip.modelData.name } }
+                    }
+                }
             }
-            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: board.opened() }
         }
         Flickable {
             id: flick
             x: sheet.pad; y: head.y + head.height + 20 * board.unit; width: head.width; height: (shelf.visible ? shelf.y : sheet.height) - y - 20 * board.unit
             contentHeight: lanes.height; clip: true; boundsBehavior: Flickable.StopAtBounds; interactive: contentHeight > height + 1
-            Label { visible: !board.tasks.length; text: board.note; opacity: .75 }
+            Label { visible: !sheet.visibleTasks.length; text: board.note; opacity: .75 }
             Row {
                 id: lanes
                 spacing: 40 * board.unit
@@ -145,7 +165,7 @@ Item {
         Item {
             width: parent.width; height: 28 * board.text
             Label { text: project.modelData.name; width: parent.width - 40 * board.text; elide: Text.ElideRight; font { pixelSize: 17 * board.text; weight: 700 } }
-            Label { text: project.modelData.tasks.filter(t => !t.done).length; opacity: .7; anchors.right: parent.right; y: 2 * board.text }
+            Label { text: project.modelData.tasks.filter(t => sheet.past || !t.done).length; opacity: .7; anchors.right: parent.right; y: 2 * board.text }
             Rectangle { width: parent.width; height: 1; anchors.bottom: parent.bottom; color: board.ink; opacity: .22 }
         }
         Repeater { model: project.modelData.tasks; Task { width: project.width } }
@@ -154,20 +174,20 @@ Item {
     component Task: Item {
         id: task
         required property var modelData
-        readonly property bool first: modelData.section !== "" && modelData.section === sheet.sections[0]?.name
+        readonly property bool first: !sheet.past && modelData.section !== "" && modelData.section === sheet.sections[0]?.name
         readonly property color mark: first ? board.warm : board.ink
-        height: words.height; opacity: modelData.done ? .5 : 1
+        height: words.height; opacity: modelData.done && !sheet.past ? .5 : 1
         Rectangle { width: 14 * board.text; height: width; radius: width / 2; y: 3 * board.text; border { width: 1.4 * board.text; color: Qt.alpha(task.mark, task.first ? 1 : .7) }
                     color: Qt.alpha(task.mark, task.modelData.done ? .8 : hover.hovered ? .3 : 0) }
         Column {
             id: words
             x: 25 * board.text; width: task.width - x - tag.width - 10 * board.text; spacing: 1 * board.text
-            Label { width: parent.width; font.pixelSize: 15 * board.text; text: task.modelData.text; wrapMode: Text.Wrap; maximumLineCount: 3; elide: Text.ElideRight; font.strikeout: task.modelData.done }
+            Label { width: parent.width; font.pixelSize: 15 * board.text; text: task.modelData.text; wrapMode: Text.Wrap; maximumLineCount: 3; elide: Text.ElideRight; font.strikeout: task.modelData.done && !sheet.past }
             Label { width: task.width - words.x; visible: text !== ""; text: task.modelData.detail; opacity: .72; wrapMode: Text.Wrap; maximumLineCount: 3; elide: Text.ElideRight; font { pixelSize: 13 * board.text; weight: 400 } }
         }
-        Label { id: tag; anchors.right: parent.right; y: 2 * board.text; text: task.modelData.section.replace(/['’]s side$/, ""); color: task.mark; opacity: task.first ? 1 : .65; font.pixelSize: 12.5 * board.text }
-        HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
-        TapHandler { onTapped: board.ticked(task.modelData) }
+        Label { id: tag; anchors.right: parent.right; y: 2 * board.text; text: sheet.past ? (task.modelData.date ? new Date(task.modelData.date + "T12:00").toLocaleDateString(Qt.locale(), "d MMM") : "") : task.modelData.section.replace(/['’]s side$/, ""); color: task.mark; opacity: task.first ? 1 : .65; font.pixelSize: 12.5 * board.text }
+        HoverHandler { id: hover; enabled: !task.modelData.archived; cursorShape: Qt.PointingHandCursor }
+        TapHandler { enabled: !task.modelData.archived; onTapped: board.ticked(task.modelData) }
     }
 
     Glass { // the machine
