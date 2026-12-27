@@ -70,9 +70,10 @@ PlasmoidItem {
         }
         onHereChanged: { root.shown = here; watch.looks = 0 }
         Component.onCompleted: root.shown = here
-        readonly property real unit: Math.max(.7, width / 336) // wider makes it bigger, taller shows more; 18 around it are for the shadow
-        Layout.minimumWidth: 235; Layout.preferredWidth: 336
-        Layout.minimumHeight: 160; Layout.preferredHeight: 560
+        readonly property real unit: Math.max(.7, width / 336) // wider makes it bigger, taller shows more
+        readonly property real margin: 18 * Math.max(.6, Math.min(1.6, height / 260)) // the clock's, so that frames of the same height and top give slabs that line up
+        Layout.minimumWidth: 235; Layout.preferredWidth: 288
+        Layout.minimumHeight: 160; Layout.preferredHeight: 416 // adding it with less than this makes Plasma use this
 
         function wallpaper() {
             for (let i = parent; i; i = i.parent) if (i.wallpaper instanceof Item) return i.wallpaper
@@ -89,8 +90,8 @@ PlasmoidItem {
             id: sheet
             visible: here || watch.moving; opacity: here ? 1 : .4
             unit: parent.unit; tint: Plasmoid.configuration.tint / 100; ink: Plasmoid.configuration.darkText ? "#06363b" : "#f2fffc"
-            y: 18 * unit; anchors.horizontalCenter: parent.horizontalCenter
-            tallest: parent.height - 36 * unit
+            y: margin; anchors.horizontalCenter: parent.horizontalCenter
+            tallest: parent.height - 2 * margin
             title: i18n("To do"); rows: root.rows
             note: !root.file ? i18n("Choose a file in the settings") : root.problem || i18n("Nothing open")
             onTicked: task => root.tick(task)
