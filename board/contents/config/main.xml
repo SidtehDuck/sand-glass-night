@@ -6,6 +6,8 @@
     <entry name="file" type="String"><default></default></entry>
     <!-- "Note = Shown name", separated by semicolons -->
     <entry name="names" type="String"><default></default></entry>
+    <!-- folders along the bottom of the tasks: "Name = /path", separated by semicolons -->
+    <entry name="places" type="String"><default></default></entry>
     <entry name="screen" type="String"><default></default></entry>
     <entry name="city" type="String"><default></default></entry>
     <entry name="hour12" type="Bool"><default>false</default></entry>

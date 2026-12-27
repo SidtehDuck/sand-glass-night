@@ -6,6 +6,7 @@ import org.kde.kirigami as Kirigami
 KCM.SimpleKCM {
     property alias cfg_file: file.text
     property alias cfg_names: names.text
+    property alias cfg_places: places.text
     property alias cfg_city: city.text
     property alias cfg_hour12: hour12.checked
     property alias cfg_tint: tint.value
@@ -18,6 +19,7 @@ KCM.SimpleKCM {
     Kirigami.FormLayout {
         QQC2.TextField { id: file; Kirigami.FormData.label: i18n("Markdown file:"); placeholderText: "/home/me/todo.md"; implicitWidth: Kirigami.Units.gridUnit * 20 }
         QQC2.TextField { id: names; Kirigami.FormData.label: i18n("Project names:"); placeholderText: i18n("Note = Shown name; Other note = Other name"); implicitWidth: Kirigami.Units.gridUnit * 20 }
+        QQC2.TextField { id: places; Kirigami.FormData.label: i18n("Folders:"); placeholderText: i18n("Downloads = /home/me/Downloads; Work = /home/me/work"); implicitWidth: Kirigami.Units.gridUnit * 20 }
         QQC2.TextField { id: city; Kirigami.FormData.label: i18n("Weather for:"); placeholderText: i18n("City, or latitude, longitude"); implicitWidth: Kirigami.Units.gridUnit * 20 }
         QQC2.CheckBox { id: hour12; Kirigami.FormData.label: i18n("Clock:"); text: i18n("12 hours") }
         QQC2.ComboBox { Kirigami.FormData.label: i18n("Show on:"); model: screens; textRole: "text"

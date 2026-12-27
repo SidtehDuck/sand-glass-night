@@ -12,6 +12,7 @@ Item {
     property var names: ({})            // project -> name to show
     property string note                // shown when there are no tasks
     property var gauges: []             // { name, model, figure, second, secondColor, values, below, most, foot, footValue, share }
+    property var places: []             // see Places
     property Item backdrop: null
     property real tint: .62
     readonly property real unit: Math.max(.5, Math.min(width / 1920, height / 1080))
@@ -21,6 +22,7 @@ Item {
     readonly property real edge: 40 * unit
     signal ticked(var task)
     signal opened()
+    signal visited(var place)
     function refresh() { sheet.refresh(); strip.refresh() }
 
     FontLoader { id: barlow; source: "../fonts/BarlowCondensed-SemiBold.ttf" }
@@ -90,7 +92,7 @@ Item {
         }
         Flickable {
             id: flick
-            x: sheet.pad; y: head.y + head.height + 20 * board.unit; width: head.width; height: sheet.height - y - 20 * board.unit
+            x: sheet.pad; y: head.y + head.height + 20 * board.unit; width: head.width; height: (shelf.visible ? shelf.y : sheet.height) - y - 20 * board.unit
             contentHeight: lanes.height; clip: true; boundsBehavior: Flickable.StopAtBounds; interactive: contentHeight > height + 1
             Label { visible: !board.tasks.length; text: board.note; opacity: .75 }
             Row {
@@ -103,6 +105,29 @@ Item {
                         required property var modelData
                         width: (flick.width - lanes.spacing * (sheet.columns - 1)) / sheet.columns; spacing: 26 * board.unit
                         Repeater { model: column.modelData; Project { width: column.width } }
+                    }
+                }
+            }
+        }
+        Item { // folders
+            id: shelf
+            visible: board.places.length > 0
+            x: sheet.pad; width: head.width; height: 76 * board.unit; y: sheet.height - height
+            Rectangle { width: parent.width; height: 1; color: board.ink; opacity: .22 }
+            Row {
+                y: 14 * board.unit; x: -12 * board.unit; width: parent.width + 24 * board.unit
+                Repeater {
+                    model: board.places
+                    Rectangle {
+                        id: place
+                        required property var modelData
+                        width: parent.width / board.places.length; height: 48 * board.unit; radius: 14 * board.unit
+                        color: Qt.alpha(board.ink, over.hovered && modelData.there ? .12 : 0); opacity: modelData.there ? 1 : .4
+                        Glyph { id: sign; name: place.modelData.glyph; color: board.ink; size: 22 * board.unit; x: 12 * board.unit; anchors.verticalCenter: parent.verticalCenter }
+                        Label { text: place.modelData.name; font.pixelSize: 16 * board.unit; elide: Text.ElideRight
+                                anchors { left: sign.right; leftMargin: 10 * board.unit; right: parent.right; rightMargin: 8 * board.unit; verticalCenter: parent.verticalCenter } }
+                        HoverHandler { id: over; cursorShape: place.modelData.there ? Qt.PointingHandCursor : Qt.ArrowCursor }
+                        TapHandler { onTapped: board.visited(place.modelData) }
                     }
                 }
             }

@@ -17,6 +17,7 @@ PlasmoidItem {
     Weather { id: forecast; city: root.shown ? Plasmoid.configuration.city : "" }
     onMinute: forecast.tick()
     TaskFile { id: list; file: root.file; active: root.shown }
+    Places { id: folders; text: Plasmoid.configuration.places; active: root.shown }
     Machine { id: machine; active: root.shown }
 
     fullRepresentation: Item {
@@ -60,6 +61,8 @@ PlasmoidItem {
             }
             note: !root.file ? i18n("Choose a file in the settings") : list.problem || i18n("Nothing open")
             gauges: machine.gauges
+            places: folders.list
+            onVisited: place => folders.open(place)
             onTicked: task => list.tick(task)
             onOpened: if (root.file) Qt.openUrlExternally("file://" + encodeURI(root.file))
         }
