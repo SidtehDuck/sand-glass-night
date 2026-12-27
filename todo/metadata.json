@@ -1,0 +1,13 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [{ "Name": "Sand Glass" }],
+        "Category": "Utilities",
+        "Description": "The open tasks of a Markdown file on a slab of glass, for the wallpaper",
+        "Icon": "view-task",
+        "Id": "org.sandglass.todo",
+        "License": "GPL-3.0-or-later",
+        "Name": "Sand Glass To-do"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

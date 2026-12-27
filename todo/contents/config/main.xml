@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0 http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
+  <kcfgfile name=""/>
+  <group name="General">
+    <!-- a Markdown file; its "- [ ]" lines are the tasks, its "## " lines the headings -->
+    <entry name="file" type="String"><default></default></entry>
+    <!-- as in the clock: empty, "laptop" or the name of a screen -->
+    <entry name="screen" type="String"><default></default></entry>
+    <entry name="tint" type="Int"><default>48</default><min>0</min><max>80</max></entry>
+    <entry name="darkText" type="Bool"><default>false</default></entry>
+  </group>
+</kcfg>

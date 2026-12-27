@@ -2,6 +2,9 @@
 
 Sand Glass Night, versioned by the major requests that shaped it.
 
+## 1.0.7 - 2026-12-27: a to-do list for the wallpaper
+- `desktop/todo FILE.md` puts the open tasks of a Markdown file on the clock's glass. A click ticks a task in the file. It is optional, like the clock, and takes the same `--screen` and `--remove`.
+
 ## 1.0.6 - 2026-12-24: a clock for the wallpaper
 - `desktop/clock [PLACE]` puts a widget of clear frosted glass on the wallpaper: 24 hour time, date, weather, processor and memory load. It is optional: `./install` only makes it available.
 - Its settings: which screen, 12 or 24 hours, date, place and unit of the weather, load, tint and text colour; its size follows its frame. `--screen laptop` keeps it on the built-in screen, with or without a monitor connected.
