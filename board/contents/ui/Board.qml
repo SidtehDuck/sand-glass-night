@@ -55,8 +55,8 @@ Item {
         x: 640 * board.unit; y: board.edge; width: board.width - x - board.edge; height: strip.y - y - 24 * board.unit
 
         readonly property bool past: board.filter === "\n"
-        readonly property var chips: sections.concat(board.finished.length ? [{ name: "\n", count: board.finished.length }] : [])
-        readonly property bool filtered: chips.some(c => c.name === board.filter) // the last task of a section may just have gone
+        readonly property var chips: (open ? [{ name: "", count: open }] : []).concat(sections, board.finished.length ? [{ name: "\n", count: board.finished.length }] : [])
+        readonly property bool filtered: board.filter !== "" && chips.some(c => c.name === board.filter) // the last task of a section may just have gone
         readonly property var visibleTasks: !filtered ? board.tasks : past ? board.finished : board.tasks.filter(t => t.section === board.filter)
 
         /// Projects in the order of their most urgent task, tasks without one last; each goes to the column that is shortest so far.
@@ -98,12 +98,13 @@ Item {
                         id: chip
                         required property var modelData
                         required property int index
-                        readonly property bool chosen: sheet.filtered && modelData.name === board.filter
+                        readonly property bool chosen: modelData.name === (sheet.filtered ? board.filter : "")
+                        readonly property bool first: modelData.name !== "" && modelData.name === sheet.sections[0]?.name
                         objectName: "chip" + index
                         width: said.width + 24 * board.unit; height: 34 * board.unit; radius: height / 2
                         color: Qt.alpha(board.ink, chosen ? .2 : point.hovered ? .1 : 0)
-                        Label { id: said; anchors.centerIn: parent; text: (chip.modelData.name === "\n" ? i18n("Done") : chip.modelData.name) + "  " + chip.modelData.count
-                                color: chip.index || chip.modelData.name === "\n" ? board.ink : board.warm; opacity: chip.chosen || point.hovered || !chip.index ? 1 : .75 }
+                        Label { id: said; anchors.centerIn: parent; text: ({ "": i18n("All"), "\n": i18n("Done") }[chip.modelData.name] ?? chip.modelData.name) + "  " + chip.modelData.count
+                                color: chip.first ? board.warm : board.ink; opacity: chip.chosen || point.hovered || chip.first ? 1 : .75 }
                         HoverHandler { id: point; cursorShape: Qt.PointingHandCursor }
                         TapHandler { onTapped: { flick.contentY = 0; board.filter = chip.chosen ? "" : chip.modelData.name } }
                     }
