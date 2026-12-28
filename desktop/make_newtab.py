@@ -1,10 +1,11 @@
 """Build firefox/userContent.css: python3 desktop/make_newtab.py [WALLPAPER]
 Web content cannot see through the window, so the new tab carries a small blurred still of the wallpaper as its glass."""
 import base64, pathlib, re, subprocess, sys, urllib.parse
+import image
 HERE = pathlib.Path(__file__).parent; IMAGES = HERE.parent / "style-night/contents/images"
 wallpaper = sys.argv[1] if len(sys.argv) > 1 else str(pathlib.Path.home() / ".wallpapers/greenlive.png")
 def picture(source, *how):
-    data = subprocess.run(["magick", source, *how, "webp:-"], capture_output=True, check=True).stdout
+    kind, held = image.read(source); data = subprocess.run(["magick", kind + "[0]", *how, "webp:-"], input=held, capture_output=True, check=True).stdout
     return "data:image/webp;base64," + base64.b64encode(data).decode()
 glass = picture(wallpaper, "-resize", "480x270^", "-gravity", "center", "-extent", "480x270", "-blur", "0x24", "-attenuate", "0.12", "+noise", "Gaussian", "-quality", "80")
 flecks = picture(str(IMAGES / "flecks.png"), "-crop", "256x256+0+0", "+repage", "-quality", "60")

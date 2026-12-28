@@ -4,6 +4,8 @@
 /build/union.old-*/
 /build/union.from
 /build/out/
+/build/tinted/
+/build/.tint-lock
 /kwin-glass/out/
 /kwin-glass/deps/
 /plugins/

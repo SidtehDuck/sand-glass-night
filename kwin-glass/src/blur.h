@@ -34,6 +34,8 @@ struct BlurRenderData
 
     /// Which state of the background the textures show, see SandGlassEffectData::background
     quint64 shown = 0;
+    /// The part of the background that was copied since then. What an opaque window hid is not in it.
+    Region known;
 };
 
 struct SandGlassEffectData
@@ -107,6 +109,7 @@ private:
     void updateBlurRegion(EffectWindow *w);
     RegionF glassRegion(EffectWindow *w) const;
     void changedBehind(EffectWindow *source);
+    void moved(EffectWindow *source, const RectF &before);
     void changedEverywhere();
     void blur(const RenderTarget &renderTarget, const RenderViewport &viewport, EffectWindow *w, int mask, const Region &deviceRegion, WindowPaintData &data);
     GLTexture *ensureNoiseTexture();

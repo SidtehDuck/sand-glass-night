@@ -6,29 +6,38 @@
 set -euo pipefail
 here=$(dirname "$(readlink -f "$0")"); home=${SG_HOME:-$HOME}
 lib=$home/.local/lib/sand-glass; share=$home/.local/share; conf=$home/.config
+# a colour chosen with ./tint: it paints a copy of all this and runs the install in there
+if [ -z "${SG_PAINTED:-}" ] && [ -s "$conf/sand-glass/tint.json" ] && [ "${1:-}" != --help ] && [ "${1:-}" != -h ]; then exec "$here/tint" --install "$@"; fi
+# in a terminal it also draws the progress bar; each `step` below moves it on
+if [ -z "${SG_PAINTED:-}" ] && [ -t 1 ] && [[ " $* " != *" -"[!-]* && " $* " != *" --only "* && " $* " != *" --help "* ]]; then exec "$here/tint" --install "$@"; fi
+step() { [ -z "${SG_STEPS:-}" ] || printf '\036%s\n' "$1"; }
 if [ "${1:-}" = --only ]; then exec "$here/desktop/parts" install "${@:2}"; fi
 wall=; apps=; [ -e "$lib/no-apps" ] || apps=1
 for a in "$@"; do case $a in
   --no-apps) apps=;; --apps) apps=1;; -*) sed -n '2,6s/^# //p' "$0"; [ "$a" = --help ] || [ "$a" = -h ]; exit;;
   *) [ -f "$a" ] || { echo "There is no picture $a."; exit 1; }; wall=$a;;
 esac; done
-version=$(kwin_wayland --version | awk '{print $2}')
+version=$(kwin_wayland --version 2>/dev/null | awk '{print $2}')
 union=; for f in /usr/lib/libUnion.so."$version" /usr/lib64/libUnion.so."$version" /usr/lib/*/libUnion.so."$version"; do if [ -e "$f" ]; then union=$f; fi; done
 [ -n "$union" ] || { echo "Union $version is not installed (Plasma's new style engine), or its version differs from KWin's."; exit 1; }
 [ "$version" = "$(cat "$here/plugins/built-for" 2>/dev/null)" ] || { echo "The plugins are not built for Plasma $version yet: run ./build.sh first."; exit 1; }
 
 mkdir -p "$home/.local/bin"; cp "$here"/desktop/{kde-look,sg-rescue} "$home/.local/bin/"; chmod +x "$home/.local/bin"/{kde-look,sg-rescue}
+step "Saving the look you have"
 if [ ! -d "$lib" ] && [ ! -f "$home/backups/looks/before-sand-glass/SHA256SUMS" ]; then
   HOME=$home KDE_LOOK_OFFLINE=1 "$here/desktop/kde-look" save before-sand-glass || { echo "The look you have now could not be saved, see above. Nothing was installed."; exit 1; }
 fi
+step "Frosting the wallpaper"
 # Firefox's new tab carries a blurred still of the wallpaper as its glass.
 [ -n "$wall" ] || for w in "$home/.local/lib/sand-glass/wallpaper" "$home/.wallpapers/greenlive.png" "$here/wallpaper/greenlive.png"; do [ -f "$w" ] && { wall=$w; break; }; done
 python3 "$here/desktop/make_newtab.py" "$wall"
 
+step "Glass and title bars"
 rm -rf "$lib.new"; mkdir -p "$lib.new/plugins" "$lib.new/apps"
 cp -r "$here/plugins/styles" "$here"/kwin-glass/out/bin/{kwin,org.kde.kdecoration3} "$lib.new/plugins/"
 cp -r "$here"/desktop/{firefox,vesktop} "$lib.new/apps/"
 cp "$here"/desktop/{switch,login-ok,keep.py} "$here/SandGlassNight.colors" "$lib.new/"; chmod +x "$lib.new"/{switch,login-ok}
+[ ! -f "$here/accent" ] || cp "$here/accent" "$lib.new/"
 echo "$version" > "$lib.new/built-for"; cp "$wall" "$lib.new/wallpaper"
 fox=$home/.mozilla/firefox; [ -f "$fox/profiles.ini" ] || fox=$home/.config/mozilla/firefox # Firefox itself looks there in this order
 [ -f "$fox/profiles.ini" ] && awk -F= '/^\[Install/{i=1} i&&/^Default=/{print $2; exit}' "$fox/profiles.ini" | sed "s|^|$fox/|" > "$lib.new/firefox-profile"
@@ -38,22 +47,27 @@ fox=$home/.mozilla/firefox; [ -f "$fox/profiles.ini" ] || fox=$home/.config/mozi
 if [ -n "$apps" ] || { [ -d "$lib" ] && [ ! -e "$lib/no-apps" ]; }; then mkdir -p "$home/.local/state/sand-glass"; touch "$home/.local/state/sand-glass/apps-styled"; fi
 rm -rf "$lib"; mv "$lib.new" "$lib"
 
+step "Widget style"
 mkdir -p "$share"/{union/styles,color-schemes,konsole,plasma/desktoptheme,fonts/sand-glass,icons,org.kde.syntax-highlighting/themes} "$conf"/{plasma-workspace/env,autostart} "$home/.local/state/sand-glass"
 # the first lines also clear what versions up to 1.0.8 put there: a day skin, a second panel, four more fonts
-rm -rf "$share"/union/styles/sand-glass{,-night} "$share/icons/SandGlass" "$share"/plasma/desktoptheme/sand-glass-{night,calm} "$share/color-schemes/SandGlass.colors" "$share"/fonts/sand-glass/*
+rm -rf "$share"/union/styles/sand-glass{,-night} "$share/icons/SandGlass" "$share"/plasma/desktoptheme/sand-glass-{night,calm} "$share/color-schemes/SandGlass.colors"
 cp -r "$here/style-night" "$share/union/styles/sand-glass-night"
+step "Icons and cursors"
 for t in SandGlassNight SandGlass-cursors; do rm -rf "$share/icons/$t"; cp -r "$here/data/icons/$t" "$share/icons/"; done
 cp -r "$here/data/plasma/sand-glass-night" "$share/plasma/desktoptheme/"
+step "Start menu and widgets"
 mkdir -p "$share/plasma/plasmoids"; rm -rf "$share/plasma/plasmoids/org.sandglass.menu"; cp -r "$here/menu" "$share/plasma/plasmoids/org.sandglass.menu"
 rm -rf "$share/plasma/plasmoids/org.sandglass.clock"; cp -r "$here/clock" "$share/plasma/plasmoids/org.sandglass.clock"
 for extra in todo board; do to=$share/plasma/plasmoids/org.sandglass.$extra; if [ -d "$to" ]; then rm -rf "$to"; cp -rL "$here/$extra" "$to"; fi; done # extras: only desktop/todo and desktop/board add them
 cp "$here/SandGlassNight.colors" "$share/color-schemes/"
-cp "$here"/fonts/* "$share/fonts/sand-glass/"
 cp "$here"/data/org.kde.syntax-highlighting/themes/* "$share/org.kde.syntax-highlighting/themes/"
 cp "$here/desktop/konsole/SandGlassNight.colorscheme" "$share/konsole/"
-fc-cache "$share/fonts" >/dev/null 2>&1 || true
+if ! diff -rq "$here/fonts/" "$share/fonts/sand-glass/" >/dev/null 2>&1; then # listing the fonts again takes longer than all of the rest
+  step "Fonts"; rm -rf "$share"/fonts/sand-glass/*; cp "$here"/fonts/* "$share/fonts/sand-glass/"; fc-cache "$share/fonts" >/dev/null 2>&1 || true
+fi
+step "Settings"
 
-rm -f "$home/.local/state/sand-glass"/{apps-done,starting,nvidia-failed}
+[ -n "${SG_RETINT:-}" ] || rm -f "$home/.local/state/sand-glass"/{apps-done,starting,nvidia-failed} # ./tint changes colours, not what was set since
 grep -qs "two failed logins" "$home/.local/state/sand-glass/no-nvidia" && rm "$home/.local/state/sand-glass/no-nvidia" # set by login.sh; one set by hand stays
 cat > "$conf/autostart/sand-glass-ok.desktop" <<E
 [Desktop Entry]
@@ -65,7 +79,8 @@ X-KDE-autostart-phase=2
 NoDisplay=true
 E
 cp "$here/desktop/login.sh" "$conf/plasma-workspace/env/sand-glass.sh"
+step "Apps"
 if [ -n "$apps" ]; then
   HOME=$home "$here/desktop/apps" || echo "Some app styles were not set, see above."
-  echo "Installed. Log out and back in to switch. App styles alone show as soon as an app is reopened."
-else echo "Installed without the app styles (./install --apps adds them). Log out and back in to switch."; fi
+  [ -n "${SG_RETINT:-}" ] || echo "Installed. Log out and back in to switch. App styles alone show as soon as an app is reopened."
+elif [ -z "${SG_RETINT:-}" ]; then echo "Installed without the app styles (./install --apps adds them). Log out and back in to switch."; fi

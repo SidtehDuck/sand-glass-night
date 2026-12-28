@@ -7,6 +7,7 @@ here=$(dirname "$(readlink -f "$0")"); home=${SG_HOME:-$HOME}; look=${1:-before-
 if [ "${1:-}" = --only ]; then exec "$here/desktop/parts" remove "${2:-}"; fi
 if [ $# = 0 ] && [ ! -d "$home/.local/lib/sand-glass" ] && [ -d "$home/.local/state/sand-glass/parts" ]; then exec "$here/desktop/parts" remove; fi # only pieces were installed
 [ -f "$home/backups/looks/$look/SHA256SUMS" ] || { echo "There is no saved look called $look. Give the name of one: ./uninstall NAME"; ls "$home/backups/looks" 2>/dev/null || true; exit 1; }
+"$here/tint" forget # the chosen colour, and what follows it
 rm -f "$home/.config/autostart/sand-glass-ok.desktop" # tells kde-look that the app themes go too
 HOME=$home "$here/desktop/kde-look" restore "$look"
 HOME=$home python3 -I "$here/desktop/remove.py"

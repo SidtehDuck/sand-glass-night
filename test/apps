@@ -1,0 +1,12 @@
+#!/bin/bash
+# test/apps : clicks through Dolphin and hovers over System Settings in a hidden KWin (test/behave.cpp, test/hover.cpp). Needs Plasma and ./build.sh.
+cd "$(dirname "$(readlink -f "$0")")/.." || exit 1; box=$(mktemp -d); trap 'rm -rf "$box"' EXIT; bad=0
+wall=$PWD/wallpaper/greenlive.png; flags=$(pkg-config --cflags --libs Qt6Widgets Qt6DBus Qt6QuickWidgets) || exit 1
+for t in behave hover; do c++ -std=c++20 -shared -fPIC test/$t.cpp -o "$box/$t.so" $flags || exit 1; done
+GLASS=1 LIMIT=40 WAIT=16 bench/run "$box/a.png" "$wall" -- env LD_PRELOAD="$box/behave.so" ./try dolphin > "$box/behave" 2>&1 & 
+GLASS=1 LIMIT=50 WAIT=26 bench/run "$box/b.png" "$wall" -- env HOVER_OUT="$box" LD_PRELOAD="$box/hover.so" ./try systemsettings > "$box/hover" 2>&1 & wait
+grep -aoE "TEST .*" "$box/behave"; grep -aoE "HOVER .*" "$box/hover"
+[ "$(grep -ac "TEST .*: pass" "$box/behave")" = 10 ] || { echo "Dolphin: not all 10 checks passed"; bad=1; }
+grep -aqE "HOVER done [1-9]" "$box/hover" || { echo "System Settings: no toggle was tried"; bad=1; }
+! grep -aq "MOVES" "$box/hover" || { echo "System Settings: a toggle jumps"; bad=1; }
+exit $bad

@@ -15,6 +15,7 @@ widget() {
   if [ "$key" = file ] && [ -n "$value" ]; then value=$(realpath -e -- "$value") || exit 1; fi
   local top share to; top=$(dirname "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"); share=${XDG_DATA_HOME:-$HOME/.local/share}; to=$share/plasma/plasmoids/$id
   if ! $remove && [ ! -d "$to" ]; then # the first time; -L because the board shares files with the other two
+    if [ -s "${XDG_CONFIG_HOME:-$HOME/.config}/sand-glass/tint.json" ] && [ -d "$top/build/tinted/${id##*.}" ]; then top=$top/build/tinted; fi # in the colour of ./tint
     mkdir -p "${to%/*}" "$share/fonts/sand-glass"; cp -rL "$top/${id##*.}" "$to"; cp "$top"/fonts/* "$share/fonts/sand-glass/"
   fi
   qdbus=$(command -v qdbus6 || command -v qdbus-qt6 || command -v qdbus) || { echo "qdbus6 is missing"; exit 1; }

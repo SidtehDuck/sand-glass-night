@@ -2,6 +2,8 @@
 
 A dark take on the [Oxygen Labs mockups](https://filipfila.wordpress.com/2026/12/20/oxygen-labs-new-experiments-with-styling/) for KDE Plasma 6. Theirs are beige sand and teal glass by day; this is the same beach at night, wet stone instead of dry sand, with every colour taken from the wallpaper.
 
+**New in 1.2: [any colour](#any-colour).** What came when is in the [release notes](RELEASES.md).
+
 Glass windows with refraction, tabs that flow into the page, pearls for knobs and window buttons, its own icons, cursors, start menu and task bar, and matching styles for the apps around it. Not affiliated with KDE or Oxygen Labs.
 
 ![Stock KDE Plasma on the left, Sand Glass Night on the right](docs/before-after.png)
@@ -47,6 +49,37 @@ Log out and in. Your look from before is saved first; `./uninstall` and another 
 
 `./install` also styles the applications listed above. `./install --no-apps` leaves the settings of all of them alone and does only the desktop: windows, icons, cursors, colours, font, start menu. The choice is remembered for the next `./install`; `--apps` adds the styles after all. To take away app styles that are already there, use `./uninstall`, then install again. `./install PICTURE` uses another wallpaper than the one in here for the lock screen and Firefox.
 
+### Any colour
+The theme comes in the teal of its wallpaper. `./tint` paints all of it in another colour: glass, stone, buttons, title bars, panel, start menu, folders, cursors, widgets, Plasma's accent and the app styles.
+
+![The same window in teal, neutral, violet and red](docs/tints.png)
+```sh
+./tint neutral           # clear grey glass that goes with every wallpaper
+./tint wallpaper         # the main colour of your wallpaper; it lists the others too: ./tint wallpaper 2
+./tint "#8a63c9"         # any colour; or a picture file
+./tint wallpaper 1 2     # glass in its first colour; switches, sliders and folders in its second
+./tint "#409ba4" "#d9a441"   # the same with two colours of your own
+./tint accent            # Plasma's accent colour
+./tint auto on           # after `wallpaper` or `accent`: follow it by itself from now on
+./tint reset             # back to teal
+```
+| | |
+|---|---|
+| ![Teal glass, amber accents](docs/tints/teal-amber.jpg) Two colours of the wallpaper. Art: [Simon Stålenhag](https://www.simonstalenhag.se), *The Electric State* | ![Navy glass, red accents](docs/tints/navy-red.jpg) Two colours, the other way round. Art: Evangelion Unit-01, artist unknown to us |
+| ![Green glass over a mountain road, terminals and clock](docs/tints/road-terminals.jpg) `./tint "#7f9a5a"`. Photo: SidtehDuck, Anini | ![Grey glass over snow, terminals and clock](docs/tints/peak-terminals.jpg) `./tint neutral`. Photo: SidtehDuck, Friendship Peak |
+| ![The start menu in green](docs/tints/road-menu.jpg) The start menu in the same green | ![The start menu in grey](docs/tints/peak-menu.jpg) and in neutral |
+| ![Green](docs/tints/green.jpg) `./tint "#7f9a5a"`. Photo: SidtehDuck, Anini | ![Neutral on the same wallpaper](docs/tints/neutral-road.jpg) `./tint neutral` on the same photo |
+| ![Blue](docs/tints/blue.jpg) The main colour of the wallpaper. Photo: Jason Weiss, Ama Dablam | ![Neutral](docs/tints/neutral.jpg) `./tint neutral`. Photo: SidtehDuck, Friendship Peak |
+
+![The board in green: clock, tasks and graphs](docs/tints/road-board.jpg)
+The board (`desktop/board FILE.md`) in the same green. Photo: SidtehDuck, Anini
+
+The wallpapers belong to their makers and are not part of this repository. If one is yours and you want it credited differently or taken out, open an issue.
+
+It takes some 10 seconds, works before or after `./install`, and is remembered. Apps show it when they are opened next; panel, start menu and widgets at the latest after the next login. Keep this folder: every tint is painted from the files in it.
+
+Only the hue and its strength change, never how light or dark something is, so text stays readable. App and file icons keep their own colours, because those are how you find them, and red still means careful. The login screen follows when you run `desktop/login-screen` from `build/tinted/` instead.
+
 ### Just want one piece?
 ```sh
 git clone https://github.com/SidtehDuck/sand-glass-night.git
@@ -69,7 +102,7 @@ The clock is not there unless you add it. Right click on it for its settings: sc
 
 It takes a city or `"latitude, longitude"` and asks [Open-Meteo](https://open-meteo.com) for the weather there (CC BY 4.0); without a place it shows none and sends nothing. The two lines at its lower edge are processor and memory, with numbers under the pointer.
 
-The desktop wallpaper is set by hand: `wallpaper/greenlive.png`, or `greenlive.mp4` with a video wallpaper plugin such as Smart Video Wallpaper Reborn. All colours were taken from it.
+The desktop wallpaper is set by hand: `wallpaper/greenlive.png`, or `greenlive.mp4` with a video wallpaper plugin such as Smart Video Wallpaper Reborn. The teal was taken from it.
 
 Colours, font, icons and app styles are set once, at the first login after `./install`. What you change after that stays, until you install again.
 
@@ -98,7 +131,8 @@ No root is needed except for the login screen: everything lives in `~/.local` an
 - `bench/nest OUT.png WALLPAPER -- APP` does it with a KWin inside a KWin and shows what was really on the screen. For changes to the blur: KWin draws `bench/run`'s pictures afresh, so they never show glass that was not updated.
 - `LOOK=stock bench/scene apps ...` photographs plain Plasma with the same windows, for a before and after.
 - `bench/scene terminals OUT.png WALLPAPER DEMO_HOME` photographs a whole desktop with the task bar; the scenes are in `bench/scenes/`. The pictures above were made this way.
-- `python3 test/lint.py` checks that everything agrees: colours, contrast, icons, links, paths.
+- `test/all` runs every test, in about five minutes: do it before a push and after a Plasma update. It works in throwaway folders and a hidden KWin, so your own desktop stays as it is. `test/all --quick` needs no Plasma and takes half a minute; GitHub runs it on every pull request.
+- One at a time: `python3 test/lint.py` checks that everything agrees (colours, contrast, icons, links, paths), `python3 test/tint.py` that `./tint` does what it says, `python3 test/install.py` install, tint, reset and uninstall, `test/apps` clicks in Dolphin and hovers in System Settings.
 - After a change to the plugin source in `build/union`: `git -C build/union diff HEAD > patches/sand-glass-all.patch`.
 
 | Script | Draws |
