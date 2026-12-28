@@ -61,6 +61,14 @@ The theme comes in the teal of its wallpaper. `./tint` paints all of it in anoth
 ./tint auto on           # after `wallpaper` or `accent`: follow it by itself from now on
 ./tint reset             # back to teal
 ```
+| | |
+|---|---|
+| ![Teal glass, amber accents](docs/tints/teal-amber.jpg) Two colours of the wallpaper. Art: [Simon Stålenhag](https://www.simonstalenhag.se), *The Electric State* | ![Navy glass, red accents](docs/tints/navy-red.jpg) Two colours, the other way round. Art: Evangelion Unit-01, artist unknown to us |
+| ![Green](docs/tints/green.jpg) `./tint "#7f9a5a"`. Photo: SidtehDuck, Anini | ![Neutral on the same wallpaper](docs/tints/neutral-road.jpg) `./tint neutral` on the same photo |
+| ![Blue](docs/tints/blue.jpg) The main colour of the wallpaper. Photo: Jason Weiss, Ama Dablam | ![Neutral](docs/tints/neutral.jpg) `./tint neutral`. Photo: SidtehDuck, Friendship Peak |
+
+The wallpapers belong to their makers and are not part of this repository. If one is yours and you want it credited differently or taken out, open an issue.
+
 It takes some 10 seconds, works before or after `./install`, and is remembered. Apps show it when they are opened next; panel, start menu and widgets at the latest after the next login. Keep this folder: every tint is painted from the files in it.
 
 Only the hue and its strength change, never how light or dark something is, so text stays readable. App and file icons keep their own colours, because those are how you find them, and red still means careful. The login screen follows when you run `desktop/login-screen` from `build/tinted/` instead.
