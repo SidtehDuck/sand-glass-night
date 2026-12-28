@@ -4,6 +4,8 @@
   ./tint wallpaper [N]      the main colour of your wallpaper, or the Nth of those it lists
   ./tint PICTURE [N]        the same from a picture file
   ./tint "#b0563c"          any colour
+  ./tint wallpaper 1 2      glass in the 1st colour, switches, sliders, folders and the like in the 2nd;
+                            also with a picture, or as two colours: ./tint "#409ba4" "#d9a441"
   ./tint accent             Plasma's accent colour
   ./tint reset              back to the teal it comes with
   ./tint auto on|off        after `wallpaper` or `accent`: follow it by itself when it changes
@@ -43,21 +45,27 @@ def ramp(v, low, high): return min(1, max(0, (v - low) / (high - low)))
 
 class Rule:
     """careful: for text and terminals, where green, blue and yellow mean something. There only teal itself and the near-greys turn."""
-    def __init__(self, target):
-        _, strength, self.hue = to_lch(*target)
-        self.k = 0 if strength < .012 else min(1.35, max(.45, strength / STRENGTH))  # a hint of colour in a grey is no colour
+    def __init__(self, target, accent=None):
+        def aim(colour): _, strength, hue = to_lch(*colour); return hue, 0 if strength < .012 else min(1.35, max(.45, strength / STRENGTH))  # a hint of colour in a grey is no colour
+        self.hue, self.k = aim(target); self.second = aim(accent) if accent else None
         self.gold = .3 + .7 * min(1, self.k / .45)
         self.paint, self.careful = functools.lru_cache(None)(self._paint), functools.lru_cache(None)(functools.partial(self._paint, careful=True))
+        self.scheme = functools.lru_cache(None)(functools.partial(self._paint, careful=True, both=True))
 
-    def _paint(self, r, g, b, careful=False):
+    def _paint(self, r, g, b, careful=False, both=False):
         if r == g == b: return r, g, b
         light, strength, hue = to_lch(r, g, b)
         if careful and strength > .045: part = 170 <= hue <= 228
         else: part = ramp(hue, 118, 150) * (1 - ramp(hue, 258, 285))
         keep = 1 if careful or (strength > .06 and (hue < 55 or hue > 340)) else self.gold  # red always means: careful
-        new = math.radians(self.hue + .6 * (hue - HUE))  # neighbours stay neighbours, a little closer together
-        x = strength * ((1 - part) * keep * math.cos(math.radians(hue)) + part * self.k * math.cos(new))
-        y = strength * ((1 - part) * keep * math.sin(math.radians(hue)) + part * self.k * math.sin(new))
+        x, y = (strength * (1 - part) * keep * f(math.radians(hue)) for f in (math.cos, math.sin))
+        # Glass and stone are weak colours, what can be used or is on is a strong one: that is what tells the two apart.
+        much = ramp(strength, .05, .063) if self.second and (both or not careful) else 0
+        for (to, k), share in (((self.hue, self.k), 1 - much), (self.second or (0, 0), much)):
+            if share:
+                # neighbours stay neighbours, a little closer together; the deep end of a yellow is orange, not olive
+                new = math.radians(to + (-.6 if 60 < to < 130 else .6) * (hue - HUE))
+                x += strength * part * share * k * math.cos(new); y += strength * part * share * k * math.sin(new)
         return to_rgb(light, x, y)
 
 
@@ -128,7 +136,8 @@ def tree(rule):
     data(each("data/icons/SandGlass-cursors/cursors", "*"), lambda d: cursor(d, paint))
     words(each("data/icons/SandGlassNight/actions", "*.svg"), careful)
     words([TREE / "desktop/newtab.css", TREE / "desktop/firefox/userChrome.css", TREE / "desktop/vesktop/quickCss.css", TREE / "desktop/mpv/modernz.conf", *each("desktop/obsidian", "*.css")], paint, False)
-    words([TREE / "SandGlassNight.colors", TREE / "desktop/claude-code/sand-glass-night.json", *each("data/org.kde.syntax-highlighting", "*-night.theme")], careful)
+    words([TREE / "SandGlassNight.colors"], rule.scheme)
+    words([TREE / "desktop/claude-code/sand-glass-night.json", *each("data/org.kde.syntax-highlighting", "*-night.theme")], careful)
     words([f for f in each("desktop/tui", "*") if f.suffix != ".txt"], careful, False)
     def konsole(f):  # the eight colours that programs ask for by name stay what their name says
         parts = re.split(r"(?m)^(?=\[)", f.read_text()); f.write_text("".join(p if re.match(r"\[Color[1-6]", p) else text(p, careful) for p in parts))
@@ -175,7 +184,7 @@ def colours(path):
     for c, h in seen: bins[int(h // 10) % 36] += min(c, .12)
     smooth = [bins[i - 1] * .6 + bins[i] + bins[(i + 1) % 36] * .6 for i in range(36)]; picks = []
     for i in sorted(range(36), key=lambda i: -smooth[i]):
-        if smooth[i] < smooth[picks[0] if picks else i] * .12: break
+        if smooth[i] < smooth[picks[0] if picks else i] * .06: break  # a lamp in the dark is small, and makes the best accent
         if all(min(abs(i - p), 36 - abs(i - p)) >= 4 for p in picks): picks.append(i)
     out = []
     for i in picks[:5]:
@@ -183,6 +192,11 @@ def colours(path):
         x, y = (sum(c * f(math.radians(h)) for c, h in near) / weight for f in (math.cos, math.sin))
         strength = min(.125, max(.05, 1.4 * weight / len(near))); size = math.hypot(x, y); out.append(to_rgb(.64, strength * x / size, strength * y / size))
     return out
+
+def glowing(colour):
+    """An accent is a light: never duller than the teal it stands in for."""
+    light, strength, hue = to_lch(*colour); strength = max(strength, .12); hue = math.radians(hue)
+    return to_rgb(max(light, .7), strength * math.cos(hue), strength * math.sin(hue))
 
 def show(found): return "  ".join(f"{i} \033[48;2;{c[0]};{c[1]};{c[2]}m    \033[0m #{c[0]:02x}{c[1]:02x}{c[2]:02x}" for i, c in enumerate(found, 1)) or "only greys"
 
@@ -192,17 +206,17 @@ def accent():
     return tuple(int(v) for v in match.groups()[:3]) if match else TEAL
 
 def resolve(choice, talk=True):
-    """The colour a choice stands for right now."""
+    """The colour a choice stands for right now. With a second one, choice["accent"] is set too."""
     if choice["from"] == "accent": return accent()
     if choice["from"] in ("wallpaper", "picture"):
         path = wallpaper() if choice["from"] == "wallpaper" else pathlib.Path(choice["picture"]); choice["picture"] = str(path)
         found = colours(path); pick = choice.get("pick", 1)
         if talk: print(f"{path.name}: {show(found)}")
+        choice.pop("accent", None); second = choice.get("second")
+        if talk and max(pick, second or 1) > max(1, len(found)): sys.exit(f"There {'is' if len(found) == 1 else 'are'} only {len(found)}.")
+        if second and second <= len(found): choice["accent"] = list(glowing(found[second - 1]))
         if not found: return (128, 128, 128)
-        if pick > len(found):
-            if talk: sys.exit(f"There are only {len(found)}.")
-            pick = 1
-        return found[pick - 1]
+        return found[pick - 1 if pick <= len(found) else 0]
     return tuple(choice["colour"])
 
 
@@ -215,13 +229,13 @@ def single():
 
 def put_on(choice, how=None):
     """Paint and install. how: arguments of a full ./install; without them only the colours of what is installed change."""
-    colour = tuple(choice["colour"]); own = colour == TEAL
+    colour = tuple(choice["colour"]); accent_ = tuple(choice["accent"]) if choice.get("accent") else None; own = colour == TEAL and not accent_
     if own: base = HERE
     else:
-        print("Painting...", flush=True); tree(Rule(colour)); base = TREE
+        print("Painting...", flush=True); rule = Rule(colour, accent_); tree(rule); base = TREE; k = rule.second[1] if accent_ else rule.k
         # Plasma's accent is a strong, light version; where Plasma chose it, it is Plasma's to keep
-        light, strength, hue = to_lch(*colour); at = math.radians(hue)
-        shown = colour if choice["from"] == "accent" else (150, 158, 160) if Rule(colour).k == 0 else to_rgb(min(.72, max(.58, light)), strength * math.cos(at), strength * math.sin(at))
+        light, strength, hue = to_lch(*(accent_ or colour)); at = math.radians(hue)
+        shown = colour if choice["from"] == "accent" else (150, 158, 160) if k == 0 else to_rgb(min(.72, max(.58, light)), strength * math.cos(at), strength * math.sin(at))
         (TREE / "accent").write_text(",".join(map(str, shown)))
     env = os.environ | {"SG_PAINTED": "1"}
     if how is None:
@@ -270,7 +284,7 @@ def main(args):
     if word == "auto" and args[1:] in (["on"], ["off"]): auto(args[1] == "on"); return
     if not word:
         saved = json.loads(CHOICE.read_text()) if CHOICE.exists() else None
-        print("Set now: " + (f"{saved['from']}, #{bytes(saved['colour']).hex()}" if saved else "the teal it comes with") + (", follows by itself" if (UNITS / "sand-glass-tint.path").exists() else ""))
+        print("Set now: " + (f"{saved['from']}, #{bytes(saved['colour']).hex()}" + (f" with #{bytes(saved['accent']).hex()}" if saved.get("accent") else "") if saved else "the teal it comes with") + (", follows by itself" if (UNITS / "sand-glass-tint.path").exists() else ""))
         path = wallpaper(); print(f"{path.name}: {show(colours(path))}\n./tint --help shows what there is."); return
     CHOICE.parent.mkdir(parents=True, exist_ok=True); (HERE / "build").mkdir(exist_ok=True)
     lock = open(HERE / "build/.tint-lock", "w"); fcntl.flock(lock, fcntl.LOCK_EX)
@@ -278,8 +292,8 @@ def main(args):
         put_on(json.loads(CHOICE.read_text()), args[1:]); return
     if word == "refresh":
         if not CHOICE.exists(): return
-        choice = json.loads(CHOICE.read_text()); before = list(choice["colour"]); choice["colour"] = list(resolve(choice, talk=False))
-        if choice["colour"] == before or not (installed() or single()): return
+        choice = json.loads(CHOICE.read_text()); before = choice["colour"], choice.get("accent"); choice["colour"] = list(resolve(choice, talk=False))
+        if (choice["colour"], choice.get("accent")) == before or not (installed() or single()): return
     elif word == "reset":
         auto(False); CHOICE.unlink(missing_ok=True); shutil.rmtree(TREE, ignore_errors=True); choice = {"from": "reset", "colour": list(TEAL)}
     elif word == "forget":  # from ./uninstall
@@ -287,12 +301,13 @@ def main(args):
         if not any(CHOICE.parent.iterdir()): CHOICE.parent.rmdir()
         return
     else:
-        pick = int(args[1]) if len(args) == 2 and args[1].isdigit() and int(args[1]) else 1; match = re.fullmatch(r"#?([0-9a-fA-F]{6})", word)
-        if len(args) > 2 or (len(args) == 2 and not args[1].isdigit()): sys.exit(__doc__)
+        hexed = [re.fullmatch(r"#?([0-9a-fA-F]{6})", a) for a in args]; match = hexed[0]; picture_ = pathlib.Path(word).is_file()
+        numbers = [int(a) for a in args[1:] if re.fullmatch(r"[1-9]", a)]; pick, second = (numbers + [1, None][len(numbers):])[:2]
+        if len(args) > (3 if word == "wallpaper" or picture_ else 2 if match else 1) or (not all(hexed) if match else len(numbers) < len(args) - 1): sys.exit(__doc__)
         if word == "neutral": choice = {"from": "neutral", "colour": [128, 128, 128]}
-        elif word in ("wallpaper", "accent"): choice = {"from": word, "pick": pick}
-        elif pathlib.Path(word).is_file(): choice = {"from": "picture", "picture": str(pathlib.Path(word).resolve()), "pick": pick}
-        elif match: choice = {"from": "colour", "colour": list(bytes.fromhex(match[1]))}
+        elif word in ("wallpaper", "accent"): choice = {"from": word, "pick": pick, "second": second}
+        elif picture_: choice = {"from": "picture", "picture": str(pathlib.Path(word).resolve()), "pick": pick, "second": second}
+        elif match: choice = {"from": "colour", "colour": list(bytes.fromhex(match[1]))} | ({"accent": list(bytes.fromhex(hexed[1][1]))} if len(args) == 2 else {})
         else: sys.exit(f"{word} is no colour like \"#b0563c\" and no picture. ./tint --help shows what there is.")
         if choice["from"] not in ("wallpaper", "accent"): auto(False)
         choice["colour"] = list(resolve(choice))

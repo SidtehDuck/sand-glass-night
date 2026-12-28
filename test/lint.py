@@ -67,6 +67,7 @@ pairs += [("text on stone", glass("sheetInk"), glass("sheetTop"), 7), ("headings
 loader = importlib.machinery.SourceFileLoader("tint", "tint"); tint = importlib.util.module_from_spec(importlib.util.spec_from_loader("tint", loader)); sys.dont_write_bytecode = True; loader.exec_module(tint)
 at = lambda hue, strength: tint.to_rgb(.64, strength * math.cos(math.radians(hue)), strength * math.sin(math.radians(hue)))
 looks = [("", lambda *c: c)] + [(f" in #{bytes(t).hex()}", tint.Rule(t).careful) for t in [(128, 128, 128)] + [at(h, w) for h in range(0, 360, 30) for w in (.05, .13)]]
+looks += [(f" with #{bytes(b).hex()} on #{bytes(a).hex()}", tint.Rule(a, b).scheme) for a, b in [((64, 155, 164), (170, 134, 58)), ((128, 128, 128), at(25, .13)), (at(300, .1), at(110, .13)), (at(25, .13), at(200, .1))]]
 for look, turn in looks:
     for label, c, bg, least in pairs:
         if not re.match(r"Konsole Color[1-6]", label): c = turn(*c)

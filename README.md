@@ -55,6 +55,8 @@ The theme comes in the teal of its wallpaper. `./tint` paints all of it in anoth
 ./tint neutral           # clear grey glass that goes with every wallpaper
 ./tint wallpaper         # the main colour of your wallpaper; it lists the others too: ./tint wallpaper 2
 ./tint "#8a63c9"         # any colour; or a picture file
+./tint wallpaper 1 2     # glass in its first colour; switches, sliders and folders in its second
+./tint "#409ba4" "#d9a441"   # the same with two colours of your own
 ./tint accent            # Plasma's accent colour
 ./tint auto on           # after `wallpaper` or `accent`: follow it by itself from now on
 ./tint reset             # back to teal
