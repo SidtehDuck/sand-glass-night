@@ -7,20 +7,37 @@ cat > "$d/todo.md" <<'T'
 - [ ] Book the ferry → [[Coast trip]]
   Early one, before the wind picks up
 - [ ] Fix the squeaky brake → [[Bicycle]]
+- [ ] Return the library books → [[Home]]
+  Two are due, one can be renewed
+- [ ] Charge the recorder → [[Field sounds]]
+- [ ] Soak the beans for tomorrow → [[Kitchen]]
 
 ## Next
 - [ ] Order tomato seeds → [[Garden]]
+- [ ] Turn the compost → [[Garden]]
 - [ ] Print the tide tables → [[Coast trip]]
   Two copies, one stays in the car
+- [ ] Pack the small stove → [[Coast trip]]
 - [ ] Record rain on the tin roof → [[Field sounds]]
   Needs a proper storm
 - [ ] Oil the chain → [[Bicycle]]
+- [ ] New tape for the handlebar → [[Bicycle]]
+  Brown, to go with the saddle
+- [ ] Bleed the radiators → [[Home]]
+- [ ] Feed the sourdough → [[Kitchen]]
+  Half rye this time
 
 ## Later
 - [ ] Build a second raised bed → [[Garden]]
 - [ ] Label the old tapes → [[Field sounds]]
+- [ ] Sort the owl recordings by month → [[Field sounds]]
 - [ ] Find a map from before the harbour → [[Coast trip]]
+- [ ] Paint the shelf in the hall → [[Home]]
+- [ ] Write down the plum jam recipe → [[Kitchen]]
 - [x] Sharpen the pruning shears → [[Garden]] 2026-12-26
+- [x] Patch the front tyre → [[Bicycle]] 2026-12-27
+- [x] Descale the kettle → [[Kitchen]] 2026-12-27
+- [x] Reply to the lighthouse keeper → [[Coast trip]] 2026-12-28
 T
 /usr/bin/ksystemstats & sleep 1
 sed -i 's/step: 2000/step: 500/' "$root/board/contents/ui/Machine.qml"

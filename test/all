@@ -1,0 +1,12 @@
+#!/bin/bash
+# test/all : every test there is. Run it before a push and after a Plasma update. Without Plasma, or with --quick, only what needs none.
+cd "$(dirname "$(readlink -f "$0")")/.." || exit 1; bad=
+step() { echo "== $1"; shift; "$@" || bad="$bad ${*: -1}"; }
+step "the theme agrees with itself" python3 test/lint.py
+step "tint" python3 test/tint.py
+if [ "${1:-}" != --quick ] && command -v kwin_wayland >/dev/null && [ -e plugins/built-for ]; then
+  if [ "$(kwin_wayland --version | awk '{print $2}')" != "$(cat plugins/built-for)" ]; then echo "== Plasma was updated: run ./build.sh first"; exit 1; fi
+  step "install, tint, reset, uninstall" python3 test/install.py
+  step "clicks and hovers" test/apps
+else echo "== left out: install and apps (they need Plasma and ./build.sh)"; fi
+[ -z "$bad" ] && echo "All good." || { echo "Failed:$bad"; exit 1; }

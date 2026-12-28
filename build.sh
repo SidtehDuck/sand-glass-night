@@ -28,6 +28,8 @@ fi
 if [ ! -d build/union ]; then
   rm -rf build/union.new # from a download that was interrupted
   git clone --quiet --depth 1 --branch "v$version" https://invent.kde.org/plasma/union.git build/union.new
+  # what the patch was written for and tested with; a tag could be moved
+  [ "$version" != 6.8.4 ] || [ "$(git -C build/union.new rev-parse HEAD)" = a35956722b55c397740dcdd523062243576c74ee ] || { rm -rf build/union.new; echo "Union's source is not the one this was made with. Nothing was built."; exit 1; }
   git -C build/union.new apply --whitespace=nowarn "$here/patches/sand-glass-all.patch" || { rm -rf build/union.new; echo "The patch does not fit Union $version. It was written for 6.8.4."; exit 1; }
   git -C build/union.new add --all --intent-to-add # so that `git diff HEAD` shows the new files too
   mv build/union.new build/union; echo "$want $(own | sum)" > build/union.from

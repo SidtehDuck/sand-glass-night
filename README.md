@@ -2,6 +2,8 @@
 
 A dark take on the [Oxygen Labs mockups](https://filipfila.wordpress.com/2026/12/20/oxygen-labs-new-experiments-with-styling/) for KDE Plasma 6. Theirs are beige sand and teal glass by day; this is the same beach at night, wet stone instead of dry sand, with every colour taken from the wallpaper.
 
+**New in 1.2: [any colour](#any-colour).** What came when is in the [release notes](RELEASES.md).
+
 Glass windows with refraction, tabs that flow into the page, pearls for knobs and window buttons, its own icons, cursors, start menu and task bar, and matching styles for the apps around it. Not affiliated with KDE or Oxygen Labs.
 
 ![Stock KDE Plasma on the left, Sand Glass Night on the right](docs/before-after.png)
@@ -64,8 +66,13 @@ The theme comes in the teal of its wallpaper. `./tint` paints all of it in anoth
 | | |
 |---|---|
 | ![Teal glass, amber accents](docs/tints/teal-amber.jpg) Two colours of the wallpaper. Art: [Simon Stålenhag](https://www.simonstalenhag.se), *The Electric State* | ![Navy glass, red accents](docs/tints/navy-red.jpg) Two colours, the other way round. Art: Evangelion Unit-01, artist unknown to us |
+| ![Green glass over a mountain road, terminals and clock](docs/tints/road-terminals.jpg) `./tint "#7f9a5a"`. Photo: SidtehDuck, Anini | ![Grey glass over snow, terminals and clock](docs/tints/peak-terminals.jpg) `./tint neutral`. Photo: SidtehDuck, Friendship Peak |
+| ![The start menu in green](docs/tints/road-menu.jpg) The start menu in the same green | ![The start menu in grey](docs/tints/peak-menu.jpg) and in neutral |
 | ![Green](docs/tints/green.jpg) `./tint "#7f9a5a"`. Photo: SidtehDuck, Anini | ![Neutral on the same wallpaper](docs/tints/neutral-road.jpg) `./tint neutral` on the same photo |
 | ![Blue](docs/tints/blue.jpg) The main colour of the wallpaper. Photo: Jason Weiss, Ama Dablam | ![Neutral](docs/tints/neutral.jpg) `./tint neutral`. Photo: SidtehDuck, Friendship Peak |
+
+![The board in green: clock, tasks and graphs](docs/tints/road-board.jpg)
+The board (`desktop/board FILE.md`) in the same green. Photo: SidtehDuck, Anini
 
 The wallpapers belong to their makers and are not part of this repository. If one is yours and you want it credited differently or taken out, open an issue.
 
@@ -124,7 +131,8 @@ No root is needed except for the login screen: everything lives in `~/.local` an
 - `bench/nest OUT.png WALLPAPER -- APP` does it with a KWin inside a KWin and shows what was really on the screen. For changes to the blur: KWin draws `bench/run`'s pictures afresh, so they never show glass that was not updated.
 - `LOOK=stock bench/scene apps ...` photographs plain Plasma with the same windows, for a before and after.
 - `bench/scene terminals OUT.png WALLPAPER DEMO_HOME` photographs a whole desktop with the task bar; the scenes are in `bench/scenes/`. The pictures above were made this way.
-- `python3 test/lint.py` checks that everything agrees: colours, contrast, icons, links, paths.
+- `test/all` runs every test, in about five minutes: do it before a push and after a Plasma update. It works in throwaway folders and a hidden KWin, so your own desktop stays as it is. `test/all --quick` needs no Plasma and takes half a minute; GitHub runs it on every pull request.
+- One at a time: `python3 test/lint.py` checks that everything agrees (colours, contrast, icons, links, paths), `python3 test/tint.py` that `./tint` does what it says, `python3 test/install.py` install, tint, reset and uninstall, `test/apps` clicks in Dolphin and hovers in System Settings.
 - After a change to the plugin source in `build/union`: `git -C build/union diff HEAD > patches/sand-glass-all.patch`.
 
 | Script | Draws |

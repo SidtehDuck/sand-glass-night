@@ -13,9 +13,10 @@
 ./install remembers it. Every tint is painted from the untouched files in this folder, so they never add up."""
 import base64, fcntl, functools, gzip, hashlib, json, math, os, pathlib, re, shutil, struct, subprocess, sys, urllib.parse, zipfile
 from array import array
-from concurrent.futures import ThreadPoolExecutor
+from multiprocessing import get_context
 
 HERE = pathlib.Path(__file__).resolve().parent
+sys.dont_write_bytecode = True; sys.path.insert(0, str(HERE / "desktop")); import image
 HOME = pathlib.Path(os.environ.get("SG_HOME") or pathlib.Path.home())
 CONF = HOME / ".config" if os.environ.get("SG_HOME") else pathlib.Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config")
 CHOICE, LIB, TREE = HOME / ".config/sand-glass/tint.json", HOME / ".local/lib/sand-glass", HERE / "build/tinted"
@@ -149,7 +150,10 @@ def tree(rule):
     jobs.append(lambda: code(TREE / "desktop/vscode/sand-glass-night.vsix"))
     def ini(f): f.write_text(text(f.read_text(), paint) + tones(paint))
     jobs.append(lambda: ini(TREE / "style-night/contents/images/glass.ini"))
-    with ThreadPoolExecutor(os.cpu_count()) as pool: list(pool.map(lambda job: job(), jobs))
+    global JOBS; JOBS = jobs  # processes, because Python's threads take turns; a fork has the jobs already
+    with get_context("fork").Pool(min(16, os.cpu_count() or 1)) as pool: pool.map(work, range(len(jobs)), 4)
+
+def work(i): JOBS[i]()
 
 
 # --- Where the colour comes from
@@ -176,8 +180,8 @@ def wallpaper():
 
 def colours(path):
     """The colours that make up a picture, the largest first; an empty list for black and white."""
-    try: raw = magick(f"{path}[0]", "-auto-orient", "-background", "black", "-flatten", "-colorspace", "sRGB", "-resize", "96x96!", "-depth", "8", "rgb:-")
-    except subprocess.CalledProcessError: sys.exit(f"{path} is no picture ImageMagick can read.")
+    try: kind, data = image.read(path); raw = magick(f"{kind}[0]", "-auto-orient", "-background", "black", "-flatten", "-colorspace", "sRGB", "-resize", "96x96!", "-depth", "8", "rgb:-", data=data)
+    except (OSError, ValueError, subprocess.CalledProcessError): sys.exit(f"{path} is no picture ImageMagick can read.")
     seen = [to_lch(*raw[i:i + 3]) for i in range(0, len(raw), 3)]; seen = [(c, h) for l, c, h in seen if c > .025 and .12 < l < .97]
     if len(seen) < 96 * 96 * .06: return []
     bins = [0.] * 36

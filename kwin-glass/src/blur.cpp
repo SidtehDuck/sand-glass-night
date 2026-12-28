@@ -410,6 +410,28 @@ void SandGlassEffect::changedBehind(EffectWindow *source)
     }
 }
 
+// A window that moves is behind the glass above it, and only there. Glass below keeps its picture; what the window
+// uncovers of it is copied when it is drawn (BlurRenderData::known).
+void SandGlassEffect::moved(EffectWindow *source, const RectF &before)
+{
+    const RectF now = source->expandedGeometry();
+    const RectF was = before.adjusted(now.x() - source->x(), now.y() - source->y(), now.right() - source->frameGeometry().right(), now.bottom() - source->frameGeometry().bottom());
+    bool above = false;
+    const auto stack = effects->stackingOrder();
+    for (EffectWindow *window : stack) {
+        above = above || window == source;
+        if (!above) {
+            continue;
+        }
+        if (auto it = m_windows.find(window); it != m_windows.end() && (window == source || window->expandedGeometry().intersects(now) || window->expandedGeometry().intersects(was))) {
+            ++it->second.background;
+        }
+    }
+    if (!above) { // not in the stack yet, or not any more
+        changedEverywhere();
+    }
+}
+
 void SandGlassEffect::changedEverywhere()
 {
     for (auto &[window, data] : m_windows) {
@@ -448,7 +470,7 @@ RegionF SandGlassEffect::glassRegion(EffectWindow *w) const
 void SandGlassEffect::slotWindowAdded(EffectWindow *w)
 {
     connect(w, &EffectWindow::windowDamaged, this, &SandGlassEffect::changedBehind);
-    connect(w, &EffectWindow::windowFrameGeometryChanged, this, &SandGlassEffect::changedEverywhere);
+    connect(w, &EffectWindow::windowFrameGeometryChanged, this, &SandGlassEffect::moved);
     connect(w, &EffectWindow::windowOpacityChanged, this, &SandGlassEffect::changedEverywhere);
     connect(w, &EffectWindow::minimizedChanged, this, &SandGlassEffect::changedEverywhere);
     connect(w, &EffectWindow::windowHiddenChanged, this, &SandGlassEffect::changedEverywhere);
@@ -776,12 +798,14 @@ void SandGlassEffect::blur(const RenderTarget &renderTarget, const RenderViewpor
     }
 
     // Fetch the pixels behind the shape that is going to be blurred.
-    const bool fresh = renderInfo.shown == blurInfo.background && !m_moving && !m_wasMoving && (renderInfo.glass || !w->window()->borderRadius().isNull());
+    const Region wanted = viewport.mapFromDeviceCoordinatesContained(deviceRegion) & backgroundRect;
+    const bool same = renderInfo.shown == blurInfo.background && !m_moving && !m_wasMoving;
+    const bool fresh = same && (wanted - renderInfo.known).isEmpty() && (renderInfo.glass || !w->window()->borderRadius().isNull());
     if (!fresh) {
-        const Region dirtyRegion = viewport.mapFromDeviceCoordinatesContained(deviceRegion) & backgroundRect;
-        for (const Rect &dirtyRect : dirtyRegion.rects()) {
+        for (const Rect &dirtyRect : wanted.rects()) {
             renderInfo.framebuffers[0]->blitFromRenderTarget(renderTarget, viewport, dirtyRect, dirtyRect.translated(-backgroundRect.topLeft()));
         }
+        renderInfo.known = same ? renderInfo.known | wanted : wanted;
         renderInfo.shown = blurInfo.background;
     }
 

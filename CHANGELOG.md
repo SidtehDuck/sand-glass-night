@@ -7,6 +7,11 @@ Sand Glass Night, versioned by the major requests that shaped it.
 - A second colour is the accent: `./tint wallpaper 1 2` makes the glass from the first colour of the wallpaper and switches, sliders, selections and folders from the second.
 - `./tint auto on` follows the wallpaper or the accent by itself. Nothing runs in between: systemd starts it when the settings change.
 - The colours fixed in the widget style and the title bar can be replaced under `[tones]` in `glass.ini`. **Needs `./build.sh` again.** Without a tint nothing looks different.
+- Moving a window no longer blurs the glass below it again, only its own and what lies above: a third of the work with three windows on top of each other. **Needs `./build.sh` again.**
+- The clock, to-do list and board have the colour of `./tint` also when they are added after it.
+- `./tint` paints on all processor cores, in a bit over half the time.
+- Wallpapers are read as the kind of picture their first bytes say, so an SVG or ImageMagick script under a picture's name is refused. `./build.sh` checks that Union 6.8.4 is the exact source the patch was made for.
+- `test/all` runs every test: the theme's files, `./tint`, install to uninstall in a throwaway home, and clicks in real apps. GitHub runs the part that needs no Plasma on every pull request.
 - `test/lint.py` checks contrast for 24 tints, grey and four pairs; `--trees` also looks for colours that were missed.
 
 ## 1.1.0 - 2026-12-27: the board
