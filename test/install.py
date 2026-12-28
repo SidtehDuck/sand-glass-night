@@ -67,6 +67,14 @@ class Install(unittest.TestCase):
         run("desktop/board", HOME=str(HOME), PATH=f"{fake}:{os.environ['PATH']}"); board = "contents/ui/Board.qml"; self.assertNotEqual((HOME / ".local/share/plasma/plasmoids/org.sandglass.board" / board).read_bytes(), (ROOT / "board" / board).read_bytes()); run("./tint", "reset")
         self.assertEqual((HOME / ".local/share/plasma/plasmoids/org.sandglass.board" / board).read_bytes(), (ROOT / "board" / board).read_bytes())
 
+    def test_8c_the_bar(self):
+        def seen(*command):
+            done = subprocess.run(["script", "-qec", " ".join(command), "/dev/null"], env=os.environ | {"SG_HOME": str(HOME), "TERM": "xterm-256color"}, cwd=ROOT, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=120); return done.returncode, done.stdout
+        for command in (("./install", "--apps"), ("./tint", "neutral"), ("./tint", "reset")):
+            code, out = seen(*command); shares = [int(n) for n in re.findall(r"(\d+)%", out)]; self.assertEqual(code, 0, out[-500:]); self.assertEqual(shares, sorted(shares), command); self.assertEqual(shares[-1], 100)
+            self.assertNotIn("\x1e", out); self.assertGreater(out.rfind("\033[?25h"), out.rfind("\033[?25l"), "the cursor is back"); self.assertNotIn("KWIN", out)
+        code, out = seen("./install", "/gone.png"); self.assertNotEqual(code, 0); self.assertIn("There is no picture", out); self.assertNotIn("\x1e", run("./install", "--apps"))
+
     def test_9_the_real_home_is_untouched(self): self.assertEqual([p for p, held in real().items() if held != self.real[p]], [])
 
 

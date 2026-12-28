@@ -5,7 +5,7 @@ set -euo pipefail
 here=$(dirname "$(readlink -f "$0")"); cd "$here"
 for c in cmake git c++ kwin_wayland; do command -v $c >/dev/null || { echo "Missing: $c (see README, What it needs)"; exit 1; }; done
 [ -f /usr/include/vulkan/vulkan.h ] || [ -d kwin-glass/deps ] || { echo "Missing: the Vulkan headers (package vulkan-headers), KWin needs them to build."; exit 1; }
-version=$(kwin_wayland --version | awk '{print $2}')
+version=$(kwin_wayland --version 2>/dev/null | awk '{print $2}')
 # build/union is Union's source with our patch. build/union.from remembers which version and patch it was made from, and what the
 # patched source looked like, so that an old one is fetched again, but never one that somebody has worked on.
 patch=patches/sand-glass-all.patch

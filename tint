@@ -11,7 +11,7 @@
   ./tint auto on|off        after `wallpaper` or `accent`: follow it by itself when it changes
   ./tint                    what is set now, and the colours in your wallpaper
 ./install remembers it. Every tint is painted from the untouched files in this folder, so they never add up."""
-import base64, fcntl, functools, gzip, hashlib, json, math, os, pathlib, re, shutil, struct, subprocess, sys, urllib.parse, zipfile
+import atexit, base64, fcntl, functools, gzip, hashlib, json, math, os, pathlib, re, shutil, struct, subprocess, sys, urllib.parse, zipfile
 from array import array
 from multiprocessing import get_context
 
@@ -150,8 +150,9 @@ def tree(rule):
     jobs.append(lambda: code(TREE / "desktop/vscode/sand-glass-night.vsix"))
     def ini(f): f.write_text(text(f.read_text(), paint) + tones(paint))
     jobs.append(lambda: ini(TREE / "style-night/contents/images/glass.ini"))
-    global JOBS; JOBS = jobs  # processes, because Python's threads take turns; a fork has the jobs already
-    with get_context("fork").Pool(min(16, os.cpu_count() or 1)) as pool: pool.map(work, range(len(jobs)), 4)
+    total = len(jobs); global JOBS; JOBS = jobs  # processes, because Python's threads take turns; a fork has the jobs already
+    with get_context("fork").Pool(min(16, os.cpu_count() or 1)) as pool:
+        for done, _ in enumerate(pool.imap_unordered(work, range(total), 4), 1): BAR.to(done / total, "Painting")
 
 def work(i): JOBS[i]()
 
@@ -225,6 +226,38 @@ def resolve(choice, talk=True):
 
 
 # --- Doing it
+class Bar:
+    """One line in the colour that is being put on. Without a terminal it stays silent, and what install says goes straight through."""
+    WIDTH = 36
+    def __init__(self): self.on = False; self.share = self.start = 0.; self.span = 1.; self.shown = None; self.colour = TEAL
+    def open(self, colour):
+        self.on = sys.stdout.isatty() and os.environ.get("TERM", "dumb") != "dumb"
+        light, strength, hue = to_lch(*colour); at = math.radians(hue); x, y = strength * math.cos(at), strength * math.sin(at)
+        self.shades = [to_rgb(.42 + .4 * i / self.WIDTH, x, y) for i in range(self.WIDTH)]
+        if self.on: print("\033[?25l", end="")
+    def part(self, share): self.start += self.span if self.share else 0; self.span = share
+    def to(self, share, what):
+        """share: of the part that is running now"""
+        self.share = self.start + self.span * min(1, share); state = int(self.share * 200), what
+        if not self.on or state == self.shown: return
+        self.shown = state; full = round(self.share * self.WIDTH)
+        line = "".join("\033[38;2;%d;%d;%dm━" % c for c in self.shades[:full]) + "\033[38;2;70;74;74m" + "━" * (self.WIDTH - full)
+        print(f"\r\033[2K  {line}\033[0m {self.share:4.0%}  \033[2m{what}\033[0m", end="", flush=True)
+    def close(self):
+        if self.on: print("\033[?25h" + ("\n" if self.shown else ""), end="", flush=True)
+        self.on = False
+BAR = Bar()
+
+def run(command, env):
+    """Runs a script. Its lines that start with \x1e are steps for the bar, the others wait until the bar is done."""
+    if not BAR.on: return subprocess.run(command, env=env).returncode, []
+    script = pathlib.Path(command[0]).read_text(); total = len(re.findall(r"(?m)^step ", script)) or 1; said = []; at = 0
+    with subprocess.Popen(command, env=env | {"SG_STEPS": "1"}, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace") as p:
+        for line in p.stdout:
+            if line.startswith("\x1e"): BAR.to(at / total, line[1:].strip()); at += 1
+            else: said.append(line)
+    return p.returncode, said
+
 def installed(): return (LIB / "switch").exists()
 
 def single():
@@ -234,9 +267,11 @@ def single():
 def put_on(choice, how=None):
     """Paint and install. how: arguments of a full ./install; without them only the colours of what is installed change."""
     colour = tuple(choice["colour"]); accent_ = tuple(choice["accent"]) if choice.get("accent") else None; own = colour == TEAL and not accent_
+    BAR.open(accent_ or colour); atexit.register(BAR.close)
     if own: base = HERE
     else:
-        print("Painting...", flush=True); rule = Rule(colour, accent_); tree(rule); base = TREE; k = rule.second[1] if accent_ else rule.k
+        if not BAR.on: print("Painting...", flush=True)
+        BAR.part(.6); rule = Rule(colour, accent_); tree(rule); base = TREE; k = rule.second[1] if accent_ else rule.k
         # Plasma's accent is a strong, light version; where Plasma chose it, it is Plasma's to keep
         light, strength, hue = to_lch(*(accent_ or colour)); at = math.radians(hue)
         shown = colour if choice["from"] == "accent" else (150, 158, 160) if k == 0 else to_rgb(min(.72, max(.58, light)), strength * math.cos(at), strength * math.sin(at))
@@ -246,11 +281,12 @@ def put_on(choice, how=None):
         env["SG_RETINT"] = "1"; how = ["--no-apps"] if (LIB / "no-apps").exists() else ["--apps"]
         seen = pathlib.Path(choice.get("picture", "")) # Firefox's new tab and the lock screen carry the wallpaper
         if choice["from"] in ("wallpaper", "picture") and seen.is_file(): how.append(str(seen))
-    done = subprocess.run([str(base / "install"), *how], env=env)
-    if done.returncode: sys.exit(done.returncode)
+    BAR.part(1 if own else .4); code, said = run([str(base / "install"), *how], env)
+    if code: BAR.close(); print(*said, sep="", end="", file=sys.stderr); sys.exit(code)
     if "SG_RETINT" in env:
         subprocess.run([str(LIB / "switch"), "colours"], env=env | {"HOME": str(HOME), "XDG_CONFIG_HOME": str(CONF)}, check=True)
-        if not os.environ.get("SG_HOME"): tell()
+        if not os.environ.get("SG_HOME"): BAR.to(.95, "Telling the desktop"); tell()
+    BAR.to(1, "Ready"); BAR.close(); print(*said, sep="", end="")
 
 def tell():
     """Let the running desktop know. What it cannot reload shows at the next login."""
@@ -293,7 +329,7 @@ def main(args):
     CHOICE.parent.mkdir(parents=True, exist_ok=True); (HERE / "build").mkdir(exist_ok=True)
     lock = open(HERE / "build/.tint-lock", "w"); fcntl.flock(lock, fcntl.LOCK_EX)
     if word == "--install":  # from ./install: the remembered colour, with everything else it does
-        put_on(json.loads(CHOICE.read_text()), args[1:]); return
+        put_on(json.loads(CHOICE.read_text()) if CHOICE.exists() else {"from": "reset", "colour": list(TEAL)}, args[1:]); return
     if word == "refresh":
         if not CHOICE.exists(): return
         choice = json.loads(CHOICE.read_text()); before = choice["colour"], choice.get("accent"); choice["colour"] = list(resolve(choice, talk=False))
