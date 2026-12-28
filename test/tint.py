@@ -160,6 +160,18 @@ class TheCommand(unittest.TestCase):
         self.tint("neutral"); mine = self.home / ".config/sand-glass/sites.txt"; mine.write_text("mine"); self.assertEqual(self.tint("forget").returncode, 0); self.assertTrue(mine.exists()); self.assertIsNone(self.saved())
 
 
+class TheNewTabsStill(unittest.TestCase):
+    def test_takes_the_tint(self):
+        copy = FIXTURES / "newtab"
+        for n in ("desktop", "glyphs", "style-night/contents/images"): shutil.copytree(ROOT / n, copy / n)
+        teal = draw("teal.png", "-size", "64x36", "xc:#1c5a5e")
+        for env, grey in (({}, False), ({"SG_GLASS": json.dumps([str(ROOT / "tint"), GREY, None])}, True)):
+            subprocess.run(["python3", str(copy / "desktop/make_newtab.py"), str(teal)], env=os.environ | {"SG_HOME": str(FIXTURES / "home")} | env, check=True)
+            held = re.search(r'url\("data:image/webp;base64,([^"]+)"\) center / cover', (copy / "desktop/firefox/userContent.css").read_text())[1]
+            r, g, b = tint.magick("webp:-", "-resize", "1x1!", "-depth", "8", "rgb:-", data=base64.b64decode(held))
+            self.assertEqual(max(r, g, b) - min(r, g, b) < 8, grey, (r, g, b))
+
+
 class TheWholeTree(unittest.TestCase):
     @classmethod
     def setUpClass(cls): cls.before = cls.sums(); tint.tree(tint.Rule(RED, BLUE))

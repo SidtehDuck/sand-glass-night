@@ -281,6 +281,8 @@ def put_on(choice, how=None):
         env["SG_RETINT"] = "1"; how = ["--no-apps"] if (LIB / "no-apps").exists() else ["--apps"]
         seen = pathlib.Path(choice.get("picture", "")) # Firefox's new tab and the lock screen carry the wallpaper
         if choice["from"] in ("wallpaper", "picture") and seen.is_file(): how.append(str(seen))
+    if not own and choice["from"] not in ("wallpaper", "picture"):  # the blurred still on Firefox's new tab
+        env["SG_GLASS"] = json.dumps([str(HERE / "tint"), colour, accent_])
     BAR.part(1 if own else .4); code, said = run([str(base / "install"), *how], env)
     if code: BAR.close(); print(*said, sep="", end="", file=sys.stderr); sys.exit(code)
     if "SG_RETINT" in env:

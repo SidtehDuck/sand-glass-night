@@ -2,6 +2,9 @@
 
 Sand Glass Night, versioned by the major requests that shaped it.
 
+## 1.2.1 - 2026-12-29
+- The blurred wallpaper on Firefox's new tab takes the colour of `./tint` too; it stayed teal. A tint taken from a picture shows that picture as it is. Restart Firefox to see it.
+
 ## 1.2.0 - 2026-12-29: any colour
 - `./tint` paints the whole theme in the colour of the wallpaper, Plasma's accent or any other, and `./tint neutral` in grey that goes with every wallpaper. `./tint reset` brings the teal back. `./install` remembers the choice.
 - A second colour is the accent: `./tint wallpaper 1 2` makes the glass from the first colour of the wallpaper and switches, sliders, selections and folders from the second.
