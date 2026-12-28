@@ -1,0 +1,308 @@
+#!/usr/bin/python3 -I
+"""./tint : the whole theme in another colour.
+  ./tint neutral            clear grey glass that goes with every wallpaper
+  ./tint wallpaper [N]      the main colour of your wallpaper, or the Nth of those it lists
+  ./tint PICTURE [N]        the same from a picture file
+  ./tint "#b0563c"          any colour
+  ./tint accent             Plasma's accent colour
+  ./tint reset              back to the teal it comes with
+  ./tint auto on|off        after `wallpaper` or `accent`: follow it by itself when it changes
+  ./tint                    what is set now, and the colours in your wallpaper
+./install remembers it. Every tint is painted from the untouched files in this folder, so they never add up."""
+import base64, fcntl, functools, gzip, hashlib, json, math, os, pathlib, re, shutil, struct, subprocess, sys, urllib.parse, zipfile
+from array import array
+from concurrent.futures import ThreadPoolExecutor
+
+HERE = pathlib.Path(__file__).resolve().parent
+HOME = pathlib.Path(os.environ.get("SG_HOME") or pathlib.Path.home())
+CONF = HOME / ".config" if os.environ.get("SG_HOME") else pathlib.Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config")
+CHOICE, LIB, TREE = HOME / ".config/sand-glass/tint.json", HOME / ".local/lib/sand-glass", HERE / "build/tinted"
+UNITS = CONF / "systemd/user"
+TEAL = (52, 156, 168)  # the accent the theme comes with; what is painted turns from its hue to the new one
+
+
+# --- The rule. OKLCH: lightness, strength, hue as the eye sees them. Lightness is never touched, so what was readable stays readable.
+def to_lch(r, g, b):
+    r, g, b = (v / 255 / 12.92 if v <= 10.31475 else ((v / 255 + .055) / 1.055) ** 2.4 for v in (r, g, b))
+    l = (.4122214708 * r + .5363325363 * g + .0514459929 * b) ** (1 / 3)
+    m = (.2119034982 * r + .6806995451 * g + .1073969566 * b) ** (1 / 3)
+    s = (.0883024619 * r + .2817188376 * g + .6299787005 * b) ** (1 / 3)
+    x, y = 1.9779984951 * l - 2.4285922050 * m + .4505937099 * s, .0259040371 * l + .7827717662 * m - .8086757660 * s
+    return .2104542553 * l + .7936177850 * m - .0040720468 * s, math.hypot(x, y), math.degrees(math.atan2(y, x)) % 360
+
+def to_rgb(light, x, y):
+    for _ in range(24):  # too strong for a screen: weaker, not another hue
+        l, m, s = ((light + p * x + q * y) ** 3 for p, q in ((.3963377774, .2158037573), (-.1055613458, -.0638541728), (-.0894841775, -1.2914855480)))
+        out = (4.0767416621 * l - 3.3077115913 * m + .2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - .3413193965 * s, -.0041960863 * l - .7034186147 * m + 1.7076147010 * s)
+        if all(-.0005 <= v <= 1.0005 for v in out): break
+        x, y = x * .93, y * .93
+    return tuple(min(255, max(0, round(255 * (12.92 * v if v <= .0031308 else 1.055 * v ** (1 / 2.4) - .055)))) if v > 0 else 0 for v in out)
+
+HUE, STRENGTH = to_lch(*TEAL)[2], to_lch(*TEAL)[1]
+def ramp(v, low, high): return min(1, max(0, (v - low) / (high - low)))
+
+class Rule:
+    """careful: for text and terminals, where green, blue and yellow mean something. There only teal itself and the near-greys turn."""
+    def __init__(self, target):
+        _, strength, self.hue = to_lch(*target)
+        self.k = 0 if strength < .012 else min(1.35, max(.45, strength / STRENGTH))  # a hint of colour in a grey is no colour
+        self.gold = .3 + .7 * min(1, self.k / .45)
+        self.paint, self.careful = functools.lru_cache(None)(self._paint), functools.lru_cache(None)(functools.partial(self._paint, careful=True))
+
+    def _paint(self, r, g, b, careful=False):
+        if r == g == b: return r, g, b
+        light, strength, hue = to_lch(r, g, b)
+        if careful and strength > .045: part = 170 <= hue <= 228
+        else: part = ramp(hue, 118, 150) * (1 - ramp(hue, 258, 285))
+        keep = 1 if careful or (strength > .06 and (hue < 55 or hue > 340)) else self.gold  # red always means: careful
+        new = math.radians(self.hue + .6 * (hue - HUE))  # neighbours stay neighbours, a little closer together
+        x = strength * ((1 - part) * keep * math.cos(math.radians(hue)) + part * self.k * math.cos(new))
+        y = strength * ((1 - part) * keep * math.sin(math.radians(hue)) + part * self.k * math.sin(new))
+        return to_rgb(light, x, y)
+
+
+# --- Files
+def magick(*how, data=None): return subprocess.run(["magick", "-limit", "thread", "1", *how] if how[0] != "identify" else ["magick", *how], input=data, capture_output=True, check=True).stdout
+
+def picture(data, kind, paint):
+    """PNG or WebP, pixel by pixel; see-through stays see-through."""
+    width, height = struct.unpack_from(">II", data, 16) if kind == "png" else map(int, magick("identify", "-format", "%w %h", "-", data=data).split())
+    pixels = array("I", magick(f"{kind}:-", "-depth", "8", "rgba:-", data=data))
+    table = {}
+    for p in set(pixels):
+        r, g, b = paint(p & 255, p >> 8 & 255, p >> 16 & 255); table[p] = p & 0xff000000 | b << 16 | g << 8 | r
+    return magick("-size", f"{width}x{height}", "-depth", "8", "rgba:-", *(["-quality", "60"] if kind == "webp" else ["-strip"]), f"{kind}:-", data=array("I", map(table.__getitem__, pixels)).tobytes())
+
+def cursor(data, paint):
+    """Xcursor: colours are multiplied with their alpha."""
+    out = bytearray(data); _, header, _, count = struct.unpack_from("<4sIII", data)
+    @functools.lru_cache(None)
+    def one(p):
+        a = p >> 24
+        if not a: return p
+        rgb = paint(*(min(255, round((p >> s & 255) * 255 / a)) for s in (16, 8, 0)))
+        r, g, b = (round(v * a / 255) for v in rgb); return a << 24 | r << 16 | g << 8 | b
+    for i in range(count):
+        kind, _, at = struct.unpack_from("<III", data, header + 12 * i)
+        if kind != 0xfffd0002: continue
+        width, height = struct.unpack_from("<II", data, at + 16); start, end = at + 36, at + 36 + width * height * 4
+        out[start:end] = array("I", map(one, array("I", data[start:end]))).tobytes()
+    return bytes(out)
+
+def text(s, paint, alpha_first=True):
+    """Every way the files write a colour. alpha_first: #aarrggbb as Qt has it, not #rrggbbaa as on the web."""
+    def hexes(m):
+        h = m[1]; at = 2 if len(h) == 8 and alpha_first else 0
+        return "#" + h[:at] + "%02x%02x%02x" % paint(*bytes.fromhex(h[at:at + 6])) + h[at + 6:]
+    s = re.sub(r"data:image/(png|webp);base64,([A-Za-z0-9+/=]+)", lambda m: f"data:image/{m[1]};base64," + base64.b64encode(picture(base64.b64decode(m[2]), m[1], paint)).decode(), s)
+    s = re.sub(r"#([0-9a-fA-F]{8}|[0-9a-fA-F]{6})\b", hexes, s)
+    whole = lambda m: m[1] + m[3].join(map(str, paint(*map(int, m.group(2, 4, 5)))))
+    s = re.sub(r"(\brgba?\(\s*)(\d+)(,\s*)(\d+),\s*(\d+)\b", whole, s)
+    s = re.sub(r"(38;2;)(\d+)(;)(\d+);(\d+)", whole, s)
+    s = re.sub(r"(?m)^([\w ]+=)(\d+)(,)(\d+),(\d+)(?=\s*$|,\d+\s*$)", whole, s)
+    number = r"(\d*\.?\d+)"
+    return re.sub(rf"(Qt\.rgba\(\s*){number}(,\s*){number},\s*{number}(?=\s*,)", lambda m: m[1] + m[3].join(f"{v / 255:.3f}" for v in paint(*(round(float(v) * 255) for v in m.group(2, 4, 5)))), s)
+
+def tones(paint):
+    """The colours the two plugins draw with stand in their source as tone(r, g, b)."""
+    found = {tuple(int(v, 0) for v in c) for f in (HERE / "patches/sand-glass-all.patch", HERE / "kwin-glass/decoration/decoration.cpp")
+             for c in re.findall(r"\btone\((\w+), (\w+), (\w+)", f.read_text()) if c[0][0].isdigit()}
+    return "\n[tones]\n" + "".join("%02x%02x%02x=#%02x%02x%02x\n" % (*c, *paint(*c)) for c in sorted(found))
+
+def tree(rule):
+    """A painted copy of everything ./install puts somewhere, install itself included."""
+    shutil.rmtree(TREE, ignore_errors=True); TREE.mkdir(parents=True)
+    for name in ("style-night", "data", "menu", "clock", "todo", "board", "desktop"): shutil.copytree(HERE / name, TREE / name, symlinks=True)
+    for name in ("install", "SandGlassNight.colors"): shutil.copy(HERE / name, TREE)
+    for name in ("fonts", "plugins", "kwin-glass", "wallpaper", "glyphs"): (TREE / name).symlink_to(HERE / name)
+    jobs = []
+    def each(folder, *patterns): return [f for p in patterns for f in (TREE / folder).rglob(p) if f.is_file() and not f.is_symlink()]
+    def words(files, paint, alpha_first=True):
+        for f in files: jobs.append(lambda f=f: f.write_text(text(f.read_text(), paint, alpha_first)))
+    def data(files, how): jobs.extend(lambda f=f: f.write_bytes(how(f.read_bytes())) for f in files)
+    paint, careful = rule.paint, rule.careful
+    words(each("style-night", "*.css", "*.svg"), paint, False)
+    words([f for d in ("menu", "clock", "todo", "board") for f in each(d, "*.qml", "*.xml")], paint)
+    data(each("style-night", "*.png") + each("data/icons/SandGlassNight/places", "*.png") + [TREE / "menu/contents/images/flecks.png"], lambda d: picture(d, "png", paint))
+    data(each("data/plasma", "*.svgz"), lambda d: gzip.compress(text(gzip.decompress(d).decode(), paint).encode(), mtime=0))
+    data(each("data/icons/SandGlass-cursors/cursors", "*"), lambda d: cursor(d, paint))
+    words(each("data/icons/SandGlassNight/actions", "*.svg"), careful)
+    words([TREE / "desktop/newtab.css", TREE / "desktop/firefox/userChrome.css", TREE / "desktop/vesktop/quickCss.css", TREE / "desktop/mpv/modernz.conf", *each("desktop/obsidian", "*.css")], paint, False)
+    words([TREE / "SandGlassNight.colors", TREE / "desktop/claude-code/sand-glass-night.json", *each("data/org.kde.syntax-highlighting", "*-night.theme")], careful)
+    words([f for f in each("desktop/tui", "*") if f.suffix != ".txt"], careful, False)
+    def konsole(f):  # the eight colours that programs ask for by name stay what their name says
+        parts = re.split(r"(?m)^(?=\[)", f.read_text()); f.write_text("".join(p if re.match(r"\[Color[1-6]", p) else text(p, careful) for p in parts))
+    jobs.append(lambda: konsole(TREE / "desktop/konsole/SandGlassNight.colorscheme"))
+    def code(f):
+        with zipfile.ZipFile(f) as z: held = [(i, z.read(i)) for i in z.infolist()]
+        with zipfile.ZipFile(f, "w", zipfile.ZIP_DEFLATED) as z:
+            for i, d in held: z.writestr(i, "\n".join(l if "terminal.ansi" in l else text(l, careful, False) for l in d.decode().split("\n")) if i.filename.endswith("theme.json") else d)
+    jobs.append(lambda: code(TREE / "desktop/vscode/sand-glass-night.vsix"))
+    def ini(f): f.write_text(text(f.read_text(), paint) + tones(paint))
+    jobs.append(lambda: ini(TREE / "style-night/contents/images/glass.ini"))
+    with ThreadPoolExecutor(os.cpu_count()) as pool: list(pool.map(lambda job: job(), jobs))
+
+
+# --- Where the colour comes from
+def groups(path):
+    """A KDE config file as {group: {key: value}}."""
+    out, now = {}, {}
+    for line in path.read_text(errors="replace").splitlines() if path.exists() else []:
+        if line.startswith("["): now = out.setdefault(line.strip(), {})
+        elif "=" in line: key, value = line.split("=", 1); now[key.strip()] = value.strip()
+    return out
+
+def wallpaper():
+    """The picture on the main screen's desktop."""
+    held = groups(CONF / "plasma-org.kde.plasma.desktop-appletsrc"); found = []
+    for name, keys in held.items():
+        if not re.fullmatch(r"\[Containments\]\[\d+\]", name) or "wallpaperplugin" not in keys or keys.get("formfactor", "0") != "0": continue
+        plugin = keys["wallpaperplugin"]; image = held.get(f"{name}[Wallpaper][{plugin}][General]", {}).get("Image")
+        if image: found.append((int(keys.get("lastScreen", 99)) % 100, image))
+    for _, image in sorted(found):
+        path = pathlib.Path(urllib.parse.unquote(re.sub(r"^file://", "", image)))
+        if path.is_dir(): path = max((path / "contents/images").glob("*.*"), key=lambda f: f.stat().st_size, default=path)
+        if path.is_file(): return path
+    sys.exit("No picture found in Plasma's wallpaper settings (a video or another wallpaper plugin?). Give the file: ./tint PICTURE")
+
+def colours(path):
+    """The colours that make up a picture, the largest first; an empty list for black and white."""
+    try: raw = magick(f"{path}[0]", "-auto-orient", "-background", "black", "-flatten", "-colorspace", "sRGB", "-resize", "96x96!", "-depth", "8", "rgb:-")
+    except subprocess.CalledProcessError: sys.exit(f"{path} is no picture ImageMagick can read.")
+    seen = [to_lch(*raw[i:i + 3]) for i in range(0, len(raw), 3)]; seen = [(c, h) for l, c, h in seen if c > .025 and .12 < l < .97]
+    if len(seen) < 96 * 96 * .06: return []
+    bins = [0.] * 36
+    for c, h in seen: bins[int(h // 10) % 36] += min(c, .12)
+    smooth = [bins[i - 1] * .6 + bins[i] + bins[(i + 1) % 36] * .6 for i in range(36)]; picks = []
+    for i in sorted(range(36), key=lambda i: -smooth[i]):
+        if smooth[i] < smooth[picks[0] if picks else i] * .12: break
+        if all(min(abs(i - p), 36 - abs(i - p)) >= 4 for p in picks): picks.append(i)
+    out = []
+    for i in picks[:5]:
+        near = [(c, h) for c, h in seen if min(abs(h - i * 10 - 5), 360 - abs(h - i * 10 - 5)) <= 15]; weight = sum(c for c, _ in near)
+        x, y = (sum(c * f(math.radians(h)) for c, h in near) / weight for f in (math.cos, math.sin))
+        strength = min(.125, max(.05, 1.4 * weight / len(near))); size = math.hypot(x, y); out.append(to_rgb(.64, strength * x / size, strength * y / size))
+    return out
+
+def show(found): return "  ".join(f"{i} \033[48;2;{c[0]};{c[1]};{c[2]}m    \033[0m #{c[0]:02x}{c[1]:02x}{c[2]:02x}" for i, c in enumerate(found, 1)) or "only greys"
+
+def accent():
+    keys = groups(CONF / "kdeglobals"); value = keys.get("[General]", {}).get("AccentColor") or keys.get("[Colors:Selection]", {}).get("BackgroundNormal", "")
+    match = re.fullmatch(r"(\d+),(\d+),(\d+)(,\d+)?", value)
+    return tuple(int(v) for v in match.groups()[:3]) if match else TEAL
+
+def resolve(choice, talk=True):
+    """The colour a choice stands for right now."""
+    if choice["from"] == "accent": return accent()
+    if choice["from"] in ("wallpaper", "picture"):
+        path = wallpaper() if choice["from"] == "wallpaper" else pathlib.Path(choice["picture"]); choice["picture"] = str(path)
+        found = colours(path); pick = choice.get("pick", 1)
+        if talk: print(f"{path.name}: {show(found)}")
+        if not found: return (128, 128, 128)
+        if pick > len(found):
+            if talk: sys.exit(f"There are only {len(found)}.")
+            pick = 1
+        return found[pick - 1]
+    return tuple(choice["colour"])
+
+
+# --- Doing it
+def installed(): return (LIB / "switch").exists()
+
+def single():
+    """The pieces that ./install --only put there, as far as they have colours."""
+    return [p for p in ("icons", "cursors", "colours", "konsole") if (HOME / ".local/state/sand-glass/parts" / p).exists()]
+
+def put_on(choice, how=None):
+    """Paint and install. how: arguments of a full ./install; without them only the colours of what is installed change."""
+    colour = tuple(choice["colour"]); own = colour == TEAL
+    if own: base = HERE
+    else:
+        print("Painting...", flush=True); tree(Rule(colour)); base = TREE
+        # Plasma's accent is a strong, light version; where Plasma chose it, it is Plasma's to keep
+        light, strength, hue = to_lch(*colour); at = math.radians(hue)
+        shown = colour if choice["from"] == "accent" else (150, 158, 160) if Rule(colour).k == 0 else to_rgb(min(.72, max(.58, light)), strength * math.cos(at), strength * math.sin(at))
+        (TREE / "accent").write_text(",".join(map(str, shown)))
+    env = os.environ | {"SG_PAINTED": "1"}
+    if how is None:
+        env["SG_RETINT"] = "1"; how = ["--no-apps"] if (LIB / "no-apps").exists() else ["--apps"]
+        seen = pathlib.Path(choice.get("picture", "")) # Firefox's new tab and the lock screen carry the wallpaper
+        if choice["from"] in ("wallpaper", "picture") and seen.is_file(): how.append(str(seen))
+    done = subprocess.run([str(base / "install"), *how], env=env)
+    if done.returncode: sys.exit(done.returncode)
+    if "SG_RETINT" in env:
+        subprocess.run([str(LIB / "switch"), "colours"], env=env | {"HOME": str(HOME), "XDG_CONFIG_HOME": str(CONF)}, check=True)
+        if not os.environ.get("SG_HOME"): tell()
+
+def tell():
+    """Let the running desktop know. What it cannot reload shows at the next login."""
+    quiet = dict(stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=15)
+    signal = ["dbus-send", "--session", "--type=signal"]
+    for command in ([*signal, "/KGlobalSettings", "org.kde.KGlobalSettings.notifyChange", "int32:0", "int32:0"],
+                    *([*signal, "/KIconLoader", "org.kde.KIconLoader.iconChanged", f"int32:{n}"] for n in range(6)),
+                    ["dbus-send", "--session", "--dest=org.kde.KWin", "/KWin", "org.kde.KWin.reconfigure"]):
+        try: subprocess.run(command, **quiet)
+        except (OSError, subprocess.TimeoutExpired): pass
+
+def remember(choice):
+    CHOICE.parent.mkdir(parents=True, exist_ok=True); new = CHOICE.with_suffix(".new"); new.write_text(json.dumps(choice) + "\n"); new.replace(CHOICE)
+
+def systemctl(*what): return subprocess.run(["systemctl", "--user", *what], capture_output=True, text=True)
+
+def auto(on):
+    path, service = UNITS / "sand-glass-tint.path", UNITS / "sand-glass-tint.service"
+    if on:
+        saved = json.loads(CHOICE.read_text()) if CHOICE.exists() else {}
+        if saved.get("from") not in ("wallpaper", "accent"): sys.exit("There is nothing to follow yet. First: ./tint wallpaper, or ./tint accent")
+        UNITS.mkdir(parents=True, exist_ok=True)
+        me = str(HERE / "tint").replace("\\", "\\\\").replace('"', '\\"').replace("%", "%%").replace("$", "$$")
+        path.write_text(f"[Unit]\nDescription=Sand Glass follows the wallpaper or accent colour\n[Path]\nPathChanged={CONF}/kdeglobals\nPathChanged={CONF}/plasma-org.kde.plasma.desktop-appletsrc\n[Install]\nWantedBy=default.target\n")
+        service.write_text(f'[Unit]\nDescription=Sand Glass follows the wallpaper or accent colour\n[Service]\nType=oneshot\nNice=10\nExecStartPre=/usr/bin/env sleep 4\nExecStart="{me}" refresh\n')
+        systemctl("daemon-reload"); done = systemctl("enable", "--now", path.name)
+        if done.returncode: sys.exit("systemd did not take it: " + done.stderr.strip())
+        print("From now on the theme follows by itself, a few seconds after a change. Off: ./tint auto off")
+    elif path.exists():
+        systemctl("disable", "--now", path.name); path.unlink(); service.unlink(missing_ok=True); systemctl("daemon-reload"); print("It no longer follows by itself.")
+
+def main(args):
+    word = args[0] if args else ""
+    if word in ("-h", "--help"): print(__doc__); return
+    if word == "auto" and args[1:] in (["on"], ["off"]): auto(args[1] == "on"); return
+    if not word:
+        saved = json.loads(CHOICE.read_text()) if CHOICE.exists() else None
+        print("Set now: " + (f"{saved['from']}, #{bytes(saved['colour']).hex()}" if saved else "the teal it comes with") + (", follows by itself" if (UNITS / "sand-glass-tint.path").exists() else ""))
+        path = wallpaper(); print(f"{path.name}: {show(colours(path))}\n./tint --help shows what there is."); return
+    CHOICE.parent.mkdir(parents=True, exist_ok=True); (HERE / "build").mkdir(exist_ok=True)
+    lock = open(HERE / "build/.tint-lock", "w"); fcntl.flock(lock, fcntl.LOCK_EX)
+    if word == "--install":  # from ./install: the remembered colour, with everything else it does
+        put_on(json.loads(CHOICE.read_text()), args[1:]); return
+    if word == "refresh":
+        if not CHOICE.exists(): return
+        choice = json.loads(CHOICE.read_text()); before = list(choice["colour"]); choice["colour"] = list(resolve(choice, talk=False))
+        if choice["colour"] == before or not (installed() or single()): return
+    elif word == "reset":
+        auto(False); CHOICE.unlink(missing_ok=True); shutil.rmtree(TREE, ignore_errors=True); choice = {"from": "reset", "colour": list(TEAL)}
+    elif word == "forget":  # from ./uninstall
+        auto(False); CHOICE.unlink(missing_ok=True); shutil.rmtree(TREE, ignore_errors=True)
+        if not any(CHOICE.parent.iterdir()): CHOICE.parent.rmdir()
+        return
+    else:
+        pick = int(args[1]) if len(args) == 2 and args[1].isdigit() and int(args[1]) else 1; match = re.fullmatch(r"#?([0-9a-fA-F]{6})", word)
+        if len(args) > 2 or (len(args) == 2 and not args[1].isdigit()): sys.exit(__doc__)
+        if word == "neutral": choice = {"from": "neutral", "colour": [128, 128, 128]}
+        elif word in ("wallpaper", "accent"): choice = {"from": word, "pick": pick}
+        elif pathlib.Path(word).is_file(): choice = {"from": "picture", "picture": str(pathlib.Path(word).resolve()), "pick": pick}
+        elif match: choice = {"from": "colour", "colour": list(bytes.fromhex(match[1]))}
+        else: sys.exit(f"{word} is no colour like \"#b0563c\" and no picture. ./tint --help shows what there is.")
+        if choice["from"] not in ("wallpaper", "accent"): auto(False)
+        choice["colour"] = list(resolve(choice))
+    if word != "reset": remember(choice)
+    if not installed() and (pieces := single()):
+        if "colours" in pieces and not os.environ.get("SG_HOME"): subprocess.run(["plasma-apply-colorscheme", "BreezeDark"], capture_output=True)  # Plasma ignores a scheme of the same name
+        put_on(choice, ["--only", ",".join(pieces)]); return
+    if not installed(): print("Remembered. ./install puts it on, together with the theme."); return
+    put_on(choice)
+    print("Done. Apps show it when they are opened next; panel, start menu and widgets at the latest after the next login.")
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

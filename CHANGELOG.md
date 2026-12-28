@@ -2,6 +2,12 @@
 
 Sand Glass Night, versioned by the major requests that shaped it.
 
+## 1.2.0 - 2026-12-29: any colour
+- `./tint` paints the whole theme in the colour of the wallpaper, Plasma's accent or any other, and `./tint neutral` in grey that goes with every wallpaper. `./tint reset` brings the teal back. `./install` remembers the choice.
+- `./tint auto on` follows the wallpaper or the accent by itself. Nothing runs in between: systemd starts it when the settings change.
+- The colours fixed in the widget style and the title bar can be replaced under `[tones]` in `glass.ini`. **Needs `./build.sh` again.** Without a tint nothing looks different.
+- `test/lint.py` checks contrast for 24 tints and grey; `--trees` also looks for colours that were missed.
+
 ## 1.1.0 - 2026-12-27: the board
 - The headings at the top right are filters, with one for finished tasks. Only the title opens the file.
 - Folders along the bottom of its tasks open with one click; one on a drive that is not mounted is dimmed.

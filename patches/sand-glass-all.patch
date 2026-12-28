@@ -115,10 +115,10 @@ index f749d90..48e585a 100644
                      QBitmap mask = QBitmap::fromImage(loadedImage.createAlphaMask());
 diff --git a/src/output/qtwidgets/GlassWindow.h b/src/output/qtwidgets/GlassWindow.h
 new file mode 100644
-index 0000000..edb43f7
+index 0000000..8be0433
 --- /dev/null
 +++ b/src/output/qtwidgets/GlassWindow.h
-@@ -0,0 +1,1603 @@
+@@ -0,0 +1,1624 @@
 +// SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only
 +// Sand Glass main windows: one pane of blurred glass (title bar included) with the
 +// central widget on an opaque sand sheet. The current place in a KFilePlacesView
@@ -163,6 +163,21 @@ index 0000000..edb43f7
 +#include <QToolButton>
 +#include <QWindow>
 +
++// The fixed colours of the drawing code. ./tint writes what each of them turns into under [tones] in glass.ini; without it they are as written here.
++inline QHash<QRgb, QRgb> &tones()
++{
++    static QHash<QRgb, QRgb> map;
++    return map;
++}
++
++inline QColor tone(int red, int green, int blue, int alpha = 255)
++{
++    const QRgb own = qRgb(red, green, blue);
++    QColor colour = QColor::fromRgb(tones().value(own, own));
++    colour.setAlpha(alpha);
++    return colour;
++}
++
 +// Colours of the glass and the sheet, read from glass.ini next to the style's images.
 +struct GlassSkin {
 +    QColor glassTop, glassMiddle, glassBottom, shine, edge, sheetTop, sheetBottom, sheetEdge, shade, ink, sheetInk, heading, pill, pearl, pearlRim, auroraA, auroraB, terminal, wash;
@@ -173,6 +188,11 @@ index 0000000..edb43f7
 +        const auto get = [&ini](const char *key, const char *fallback) {
 +            return QColor(ini.value(QLatin1StringView(key), QLatin1StringView(fallback)).toString());
 +        };
++        for (const QString &key : ini.allKeys()) {
++            if (key.startsWith(QLatin1String("tones/"))) {
++                tones().insert(QColor(u'#' + key.mid(6)).rgb(), QColor(ini.value(key).toString()).rgb());
++            }
++        }
 +        return {get("glassTop", "#9e9edbd0"), get("glassMiddle", "#928cc8be"), get("glassBottom", "#a694cec8"), get("shine", "#3effffff"), get("edge", "#8cffffff"),
 +                get("sheetTop", "#f6efe3"), get("sheetBottom", "#eee2d1"), get("sheetEdge", "#cdfffefa"), get("shade", "#06103028"), get("ink", "#162826"),
 +                get("sheetInk", "#3e362c"), get("heading", "#1a302d"), get("pill", "#ffffff"), get("pearl", "#ffffff"), get("pearlRim", "#deece4"),
@@ -272,8 +292,8 @@ index 0000000..edb43f7
 +            }
 +            painter->save();
 +            painter->setRenderHint(QPainter::Antialiasing);
-+            painter->setPen(QPen(QColor(67, 160, 178, 95), 1));
-+            painter->setBrush(QColor(67, 174, 187, 16));
++            painter->setPen(QPen(tone(67, 160, 178, 95), 1));
++            painter->setBrush(tone(67, 174, 187, 16));
 +            painter->drawRoundedRect(QRectF(option->rect).adjusted(0.5, 0.5, -0.5, -0.5), 10, 10);
 +            painter->restore();
 +            return true;
@@ -536,7 +556,7 @@ index 0000000..edb43f7
 +            }
 +            p.setClipRegion(bar);
 +        }
-+        p.setBrush(QColor(2, 12, 13, 130));
++        p.setBrush(tone(2, 12, 13, 130));
 +        p.drawRoundedRect(groove, 2.5, 2.5);
 +        const double span = slider->maximum() - slider->minimum();
 +        const double part = span > 0 ? std::clamp((slider->sliderPosition() - slider->minimum()) / span, 0.0, 1.0) : 0;
@@ -544,11 +564,11 @@ index 0000000..edb43f7
 +            return true;
 +        }
 +        QLinearGradient water(groove.topLeft(), groove.topRight()); // cold to warm: further along reads as warmer
-+        water.setColorAt(0, QColor(0x3e, 0x7a, 0xa0));
-+        water.setColorAt(0.5, QColor(0x43, 0xae, 0xbb));
-+        water.setColorAt(volume ? 0.8 : 1, volume ? QColor(0x5f, 0xbd, 0xb0) : QColor(0x8f, 0xd0, 0xa6));
++        water.setColorAt(0, tone(0x3e, 0x7a, 0xa0));
++        water.setColorAt(0.5, tone(0x43, 0xae, 0xbb));
++        water.setColorAt(volume ? 0.8 : 1, volume ? tone(0x5f, 0xbd, 0xb0) : tone(0x8f, 0xd0, 0xa6));
 +        if (volume) {
-+            water.setColorAt(1, QColor(0xe8, 0xc8, 0x7a)); // louder than 100 %
++            water.setColorAt(1, tone(0xe8, 0xc8, 0x7a)); // louder than 100 %
 +        }
 +        QRectF done = groove;
 +        done.setWidth(groove.width() * part);
@@ -570,7 +590,8 @@ index 0000000..edb43f7
 +    static void paintMessage(QWidget *widget)
 +    {
 +        static constexpr QRgb tints[] = {0x5fbd8a, 0x43aebb, 0xe0b45c, 0xe0706a}; // positive, information, warning, error
-+        const QColor tint(tints[std::clamp(widget->property("messageType").toInt(), 0, 3)]);
++        const int type = std::clamp(widget->property("messageType").toInt(), 0, 3);
++        const QColor tint = type == 1 ? tone(0x43, 0xae, 0xbb) : QColor(tints[type]);
 +        QColor fill = tint, edge = tint;
 +        fill.setAlpha(38);
 +        edge.setAlpha(70);
@@ -762,13 +783,13 @@ index 0000000..edb43f7
 +        painter->drawRoundedRect(tube, 2.5, 2.5);
 +        QRectF water = tube.adjusted(0.5, 0.5, -0.5, -0.5);
 +        QLinearGradient fill(water.topLeft(), water.topRight());
-+        fill.setColorAt(0, QColor(62, 134, 166));
-+        fill.setColorAt(0.45, QColor(68, 174, 182));
-+        fill.setColorAt(0.85, QColor(132, 196, 152));
++        fill.setColorAt(0, tone(62, 134, 166));
++        fill.setColorAt(0.45, tone(68, 174, 182));
++        fill.setColorAt(0.85, tone(132, 196, 152));
 +        fill.setColorAt(1, QColor(236, 150, 122));
 +        water.setWidth(std::max(water.width() * used, 5.0));
 +        painter->setPen(Qt::NoPen);
-+        painter->setBrush(QColor(80, 200, 210, 34)); // it glows a little
++        painter->setBrush(tone(80, 200, 210, 34)); // it glows a little
 +        painter->drawRoundedRect(water.adjusted(-1.5, -1.5, 1.5, 1.5), 4, 4);
 +        painter->setBrush(fill);
 +        painter->drawRoundedRect(water, 2, 2);
@@ -1155,15 +1176,15 @@ index 0000000..edb43f7
 +    {
 +        p->setPen(Qt::NoPen);
 +        QRadialGradient glow(c, 10);
-+        glow.setColorAt(0, QColor(60, 190, 205, 150));
-+        glow.setColorAt(0.45, QColor(80, 200, 210, 70));
-+        glow.setColorAt(1, QColor(80, 200, 210, 0));
++        glow.setColorAt(0, tone(60, 190, 205, 150));
++        glow.setColorAt(0.45, tone(80, 200, 210, 70));
++        glow.setColorAt(1, tone(80, 200, 210, 0));
 +        p->setBrush(glow);
 +        p->drawEllipse(c, 10, 10);
 +        QLinearGradient orb(c - QPointF(0, 4), c + QPointF(0, 4));
-+        orb.setColorAt(0, QColor(140, 200, 160));
-+        orb.setColorAt(0.5, QColor(58, 170, 178));
-+        orb.setColorAt(1, QColor(44, 110, 150));
++        orb.setColorAt(0, tone(140, 200, 160));
++        orb.setColorAt(0.5, tone(58, 170, 178));
++        orb.setColorAt(1, tone(44, 110, 150));
 +        p->setBrush(orb);
 +        p->drawEllipse(c, 4, 4);
 +        p->setBrush(QColor(255, 255, 255, 205));
@@ -1382,9 +1403,9 @@ index 0000000..edb43f7
 +        if (!bare(window)) {
 +            if (m_skin.ink.lightness() > 128) { // light letters: over a white window they need darker glass behind them
 +                QLinearGradient dusk(0, 0, 0, TitleHeight + 30);
-+                dusk.setColorAt(0, QColor(3, 17, 19, 128));
-+                dusk.setColorAt(0.5, QColor(3, 17, 19, 124));
-+                dusk.setColorAt(1, QColor(3, 17, 19, 0));
++                dusk.setColorAt(0, tone(3, 17, 19, 128));
++                dusk.setColorAt(0.5, tone(3, 17, 19, 124));
++                dusk.setColorAt(1, tone(3, 17, 19, 0));
 +                p.setPen(Qt::NoPen);
 +                p.setBrush(dusk);
 +                p.save();
@@ -1463,7 +1484,7 @@ index 0000000..edb43f7
 +        for (int i = isDialog(window) ? 2 : 0; i < 3; ++i) {
 +            const QRectF r = buttonRect(window, i);
 +            p.setPen(Qt::NoPen);
-+            p.setBrush(QColor(20, 54, 50, 26));
++            p.setBrush(tone(20, 54, 50, 26));
 +            p.drawEllipse(r.adjusted(-0.5, 0.5, 0.5, 1.5));
 +            QRadialGradient pearl(r.center() - QPointF(1.5, 2.5), r.width() * 0.8);
 +            const bool hot = m_hovered == i;
@@ -1472,11 +1493,11 @@ index 0000000..edb43f7
 +            QColor rim = m_skin.pearlRim;
 +            rim.setAlpha(active ? 225 : 140);
 +            pearl.setColorAt(0, core);
-+            pearl.setColorAt(1, hot && i == 2 ? QColor(236, 150, 122) : hot ? QColor(120, 205, 205) : rim);
++            pearl.setColorAt(1, hot && i == 2 ? QColor(236, 150, 122) : hot ? tone(120, 205, 205) : rim);
 +            p.setBrush(pearl);
 +            p.drawEllipse(r);
 +            if (hot) {
-+                p.setPen(QPen(QColor(30, 52, 50, 210), 1.3, Qt::SolidLine, Qt::RoundCap));
++                p.setPen(QPen(tone(30, 52, 50, 210), 1.3, Qt::SolidLine, Qt::RoundCap));
 +                const QPointF c = r.center();
 +                if (i == 0) {
 +                    p.drawLine(c + QPointF(-2.6, 0), c + QPointF(2.6, 0));
@@ -1685,7 +1706,7 @@ index 0000000..edb43f7
 +        p.setPen(Qt::NoPen);
 +        for (int i = pad - 8; i > 0; --i) {
 +            const double t = 1.0 - double(i) / (pad - 8);
-+            p.setBrush(QColor(10, 34, 32, int(1 + 9 * t * t)));
++            p.setBrush(tone(10, 34, 32, int(1 + 9 * t * t)));
 +            p.drawRoundedRect(body.adjusted(-i, -i + 8, i, i + 8), Radius + i, Radius + i);
 +        }
 +        p.setCompositionMode(QPainter::CompositionMode_Clear);

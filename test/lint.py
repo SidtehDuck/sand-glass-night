@@ -1,5 +1,5 @@
 """python3 test/lint.py : does the whole theme agree with itself? Prints what does not. Exit 1 on errors, notes are for the eye."""
-import configparser, json, os, pathlib, re, subprocess, sys, zipfile, glob
+import configparser, gzip, importlib.machinery, importlib.util, json, math, os, pathlib, re, subprocess, sys, zipfile, glob
 import xml.etree.ElementTree as ET
 ROOT = pathlib.Path(__file__).resolve().parent.parent; os.chdir(ROOT); errors, notes = [], []
 def err(*a): errors.append(" ".join(map(str, a)))
@@ -57,11 +57,33 @@ for name, i in ansi.items():
 
 # 3 readable
 page = rgb(code["colors"]["editor.background"])
-for label, c, bg, least in [("KDE text", k("Window", "ForegroundNormal"), k("Window", "BackgroundNormal"), 7), ("KDE quiet text", k("Window", "ForegroundInactive"), k("Window", "BackgroundNormal"), 4.5), ("KDE selected text", k("Selection", "ForegroundNormal"), k("Selection", "BackgroundNormal"), 3),
+pairs = [("KDE text", k("Window", "ForegroundNormal"), k("Window", "BackgroundNormal"), 7), ("KDE quiet text", k("Window", "ForegroundInactive"), k("Window", "BackgroundNormal"), 4.5), ("KDE selected text", k("Selection", "ForegroundNormal"), k("Selection", "BackgroundNormal"), 3),
         ("KDE link on selection", k("Selection", "ForegroundLink"), k("Selection", "BackgroundNormal"), 2), ("Claude Code prompt", rgb(cc["text"]), rgb(cc["userMessageBackground"]), 7), ("Claude Code quiet text", rgb(cc["inactive"]), back, 4.5)] + \
         [("Kate " + n, rgb(s["text-color"]), rgb(kate["editor-colors"]["BackgroundColor"]), 4.5) for n, s in kate["text-styles"].items()] + [("VS Code " + str(t["scope"][0]), rgb(t["settings"]["foreground"]), page, 4.5) for t in code["tokenColors"]] + \
-        [(f"Konsole {n}", tuple(map(int, scheme[n]["Color"].split(","))), back, 4) for n in scheme.sections() if re.fullmatch(r"Color[1-7]|Foreground", n)]:
-    if contrast(c, bg) < least: err(f"{label} is hard to read: {contrast(c, bg):.1f}, should be {least}")
+        [(f"Konsole {n}", tuple(map(int, scheme[n]["Color"].split(","))), back, 4) for n in scheme.sections() if re.fullmatch(r"Color[1-7]|Foreground", n)]
+glass = lambda n: rgb(ini[n][-6:])
+pairs += [("text on stone", glass("sheetInk"), glass("sheetTop"), 7), ("headings", glass("heading"), glass("sheetTop"), 7), ("text on glass", glass("ink"), glass("glassMiddle"), 7)]
+# as it comes, then as ./tint paints it: all around the colour wheel, strong and weak, and grey
+loader = importlib.machinery.SourceFileLoader("tint", "tint"); tint = importlib.util.module_from_spec(importlib.util.spec_from_loader("tint", loader)); sys.dont_write_bytecode = True; loader.exec_module(tint)
+at = lambda hue, strength: tint.to_rgb(.64, strength * math.cos(math.radians(hue)), strength * math.sin(math.radians(hue)))
+looks = [("", lambda *c: c)] + [(f" in #{bytes(t).hex()}", tint.Rule(t).careful) for t in [(128, 128, 128)] + [at(h, w) for h in range(0, 360, 30) for w in (.05, .13)]]
+for look, turn in looks:
+    for label, c, bg, least in pairs:
+        if not re.match(r"Konsole Color[1-6]", label): c = turn(*c)
+        if contrast(c, turn(*bg)) < least * (.95 if look else 1): err(f"{label}{look} is hard to read: {contrast(c, turn(*bg)):.1f}, should be {least}")
+# grey has to be grey: whatever still has a colour of water in a neutral tree was missed by ./tint
+def wet(*c): l, strength, hue = tint.to_lch(*c); return strength > .02 and 165 < hue < 235
+neutral = tint.Rule((128, 128, 128))
+for c in [(67, 174, 187), (52, 156, 168), (18, 56, 59), (28, 43, 42), (127, 214, 211)]:
+    if wet(*neutral.paint(*c)) or wet(*neutral.careful(*c)): err("neutral is not neutral for", c)
+if "--trees" in sys.argv: # paints everything once, some 10 s
+    tint.tree(neutral)
+    for f in sorted(tint.TREE.rglob("*")):
+        inside = str(f.relative_to(tint.TREE))
+        if f.is_symlink() or not f.is_file() or re.search(r"/apps/|/mimetypes/|make_|glyphs|sand-glass\.theme|preview", inside) or f.suffix not in (".css", ".qml", ".ini", ".colors", ".conf", ".svg", ".svgz", ".theme", ".toml", ".lua", ".jsonc", ".yml", ".json"): continue
+        t = gzip.decompress(f.read_bytes()).decode() if f.suffix == ".svgz" else read(f)
+        left = {h for h in re.findall(r"#[0-9a-fA-F]{6}\b", t) if wet(*rgb(h))} | {m for m in re.findall(r"rgba?\((\d+, ?\d+, ?\d+)", t) if wet(*map(int, m.split(",")))}
+        if left: note(inside, "keeps", *sorted(left)[:8])
 
 # 4 colours that are almost another one
 seen = {}

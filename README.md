@@ -47,6 +47,22 @@ Log out and in. Your look from before is saved first; `./uninstall` and another 
 
 `./install` also styles the applications listed above. `./install --no-apps` leaves the settings of all of them alone and does only the desktop: windows, icons, cursors, colours, font, start menu. The choice is remembered for the next `./install`; `--apps` adds the styles after all. To take away app styles that are already there, use `./uninstall`, then install again. `./install PICTURE` uses another wallpaper than the one in here for the lock screen and Firefox.
 
+### Any colour
+The theme comes in the teal of its wallpaper. `./tint` paints all of it in another colour: glass, stone, buttons, title bars, panel, start menu, folders, cursors, widgets, Plasma's accent and the app styles.
+
+![The same window in teal, neutral, violet and red](docs/tints.png)
+```sh
+./tint neutral           # clear grey glass that goes with every wallpaper
+./tint wallpaper         # the main colour of your wallpaper; it lists the others too: ./tint wallpaper 2
+./tint "#8a63c9"         # any colour; or a picture file
+./tint accent            # Plasma's accent colour
+./tint auto on           # after `wallpaper` or `accent`: follow it by itself from now on
+./tint reset             # back to teal
+```
+It takes some 10 seconds, works before or after `./install`, and is remembered. Apps show it when they are opened next; panel, start menu and widgets at the latest after the next login. Keep this folder: every tint is painted from the files in it.
+
+Only the hue and its strength change, never how light or dark something is, so text stays readable. App and file icons keep their own colours, because those are how you find them, and red still means careful. The login screen follows when you run `desktop/login-screen` from `build/tinted/` instead.
+
 ### Just want one piece?
 ```sh
 git clone https://github.com/SidtehDuck/sand-glass-night.git
@@ -69,7 +85,7 @@ The clock is not there unless you add it. Right click on it for its settings: sc
 
 It takes a city or `"latitude, longitude"` and asks [Open-Meteo](https://open-meteo.com) for the weather there (CC BY 4.0); without a place it shows none and sends nothing. The two lines at its lower edge are processor and memory, with numbers under the pointer.
 
-The desktop wallpaper is set by hand: `wallpaper/greenlive.png`, or `greenlive.mp4` with a video wallpaper plugin such as Smart Video Wallpaper Reborn. All colours were taken from it.
+The desktop wallpaper is set by hand: `wallpaper/greenlive.png`, or `greenlive.mp4` with a video wallpaper plugin such as Smart Video Wallpaper Reborn. The teal was taken from it.
 
 Colours, font, icons and app styles are set once, at the first login after `./install`. What you change after that stays, until you install again.
 

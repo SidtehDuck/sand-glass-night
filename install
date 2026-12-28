@@ -6,6 +6,8 @@
 set -euo pipefail
 here=$(dirname "$(readlink -f "$0")"); home=${SG_HOME:-$HOME}
 lib=$home/.local/lib/sand-glass; share=$home/.local/share; conf=$home/.config
+# a colour chosen with ./tint: it paints a copy of all this and runs the install in there
+if [ -z "${SG_PAINTED:-}" ] && [ -s "$conf/sand-glass/tint.json" ] && [ "${1:-}" != --help ] && [ "${1:-}" != -h ]; then exec "$here/tint" --install "$@"; fi
 if [ "${1:-}" = --only ]; then exec "$here/desktop/parts" install "${@:2}"; fi
 wall=; apps=; [ -e "$lib/no-apps" ] || apps=1
 for a in "$@"; do case $a in
@@ -29,6 +31,7 @@ rm -rf "$lib.new"; mkdir -p "$lib.new/plugins" "$lib.new/apps"
 cp -r "$here/plugins/styles" "$here"/kwin-glass/out/bin/{kwin,org.kde.kdecoration3} "$lib.new/plugins/"
 cp -r "$here"/desktop/{firefox,vesktop} "$lib.new/apps/"
 cp "$here"/desktop/{switch,login-ok,keep.py} "$here/SandGlassNight.colors" "$lib.new/"; chmod +x "$lib.new"/{switch,login-ok}
+[ ! -f "$here/accent" ] || cp "$here/accent" "$lib.new/"
 echo "$version" > "$lib.new/built-for"; cp "$wall" "$lib.new/wallpaper"
 fox=$home/.mozilla/firefox; [ -f "$fox/profiles.ini" ] || fox=$home/.config/mozilla/firefox # Firefox itself looks there in this order
 [ -f "$fox/profiles.ini" ] && awk -F= '/^\[Install/{i=1} i&&/^Default=/{print $2; exit}' "$fox/profiles.ini" | sed "s|^|$fox/|" > "$lib.new/firefox-profile"
@@ -53,7 +56,7 @@ cp "$here"/data/org.kde.syntax-highlighting/themes/* "$share/org.kde.syntax-high
 cp "$here/desktop/konsole/SandGlassNight.colorscheme" "$share/konsole/"
 fc-cache "$share/fonts" >/dev/null 2>&1 || true
 
-rm -f "$home/.local/state/sand-glass"/{apps-done,starting,nvidia-failed}
+[ -n "${SG_RETINT:-}" ] || rm -f "$home/.local/state/sand-glass"/{apps-done,starting,nvidia-failed} # ./tint changes colours, not what was set since
 grep -qs "two failed logins" "$home/.local/state/sand-glass/no-nvidia" && rm "$home/.local/state/sand-glass/no-nvidia" # set by login.sh; one set by hand stays
 cat > "$conf/autostart/sand-glass-ok.desktop" <<E
 [Desktop Entry]
@@ -67,5 +70,5 @@ E
 cp "$here/desktop/login.sh" "$conf/plasma-workspace/env/sand-glass.sh"
 if [ -n "$apps" ]; then
   HOME=$home "$here/desktop/apps" || echo "Some app styles were not set, see above."
-  echo "Installed. Log out and back in to switch. App styles alone show as soon as an app is reopened."
-else echo "Installed without the app styles (./install --apps adds them). Log out and back in to switch."; fi
+  [ -n "${SG_RETINT:-}" ] || echo "Installed. Log out and back in to switch. App styles alone show as soon as an app is reopened."
+elif [ -z "${SG_RETINT:-}" ]; then echo "Installed without the app styles (./install --apps adds them). Log out and back in to switch."; fi
