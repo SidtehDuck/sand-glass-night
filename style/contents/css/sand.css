@@ -23,12 +23,12 @@ button, delaybutton, combobox, toolbutton.raised, roundbutton {
     inset: 4px;
     padding: 20px 10px;
     color: var(--ink);
-    &:hovered { background-image: url("../images/cream-hover.png"); box-shadow: 0px 1px 8px 0px rgba(56, 188, 204, 0.30); }
+    &:hovered { background-image: url("../images/cream-hover.png"); border: 1px solid rgba(255, 255, 255, 0.75); box-shadow: 0px 1px 8px 0px rgba(56, 188, 204, 0.30); }
     &:checked, &:highlighted { background-image: url("../images/teal.png"); border: 1px solid rgba(190, 236, 226, 0.50); box-shadow: var(--glow); color: white; }
     &:highlighted:hovered, &:checked:hovered { background-image: url("../images/teal-hover.png"); }
     &:pressed { background-image: url("../images/cream-press.png"); box-shadow: 0px 0px 2px 0px rgba(96, 68, 34, 0.36); }
     &:highlighted:pressed { background-image: url("../images/teal-press.png"); box-shadow: 0px 0px 3px 0px rgba(56, 188, 204, 0.62); }
-    &:disabled { box-shadow: 0px 1px 3px 0px rgba(96, 68, 34, 0.14); }
+    &:disabled { border: 1px solid rgba(255, 255, 255, 0.75); box-shadow: 0px 1px 3px 0px rgba(96, 68, 34, 0.14); }
 }
 combobox:highlighted, combobox:checked { background-image: url("../images/cream.png"); border: 1px solid rgba(255, 255, 255, 0.75); box-shadow: var(--lift); color: var(--ink); }
 combobox:visual-focus { border: 1px solid rgb(67, 174, 187); }
@@ -119,3 +119,21 @@ scrollareacorner { background: none; }
 .inactive toolbar, .inactive toolbar.header, .inactive toolbar.footer, .inactive menubar, .inactive statusbar, .inactive dockwidget, .inactive splitter, .inactive titlebar {
     background: none; background-color: var(--clear); border: 1px solid var(--clear); border-color: var(--clear);
 }
+
+/* The rest are places where a stronger rule of Breeze's showed through. */
+roundbutton { padding: var(--button-padding); } /* or an icon alone is pushed out of its circle */
+toolbar.header toolbutton:checked, toolbar.header toolbutton:pressed, applicationheader toolbutton:checked, applicationheader toolbutton:pressed,
+toolbar.header button.flat:checked, toolbar.header button.flat:pressed, applicationheader button.flat:checked, applicationheader button.flat:pressed,
+toolbar.header combobox.flat:checked, toolbar.header combobox.flat:pressed, applicationheader combobox.flat:checked, applicationheader combobox.flat:pressed,
+toolbar.header roundbutton.flat:checked, toolbar.header roundbutton.flat:pressed, applicationheader roundbutton.flat:checked, applicationheader roundbutton.flat:pressed {
+    background-color: rgba(255, 255, 255, 0.52); border-color: rgba(255, 255, 255, 0.6);
+}
+.inactive frame, .inactive groupbox {
+    border-top-color: rgba(96, 76, 48, 0.36); border-left-color: rgba(96, 76, 48, 0.26);
+    border-right-color: rgba(255, 255, 255, 0.55); border-bottom-color: rgba(255, 255, 255, 0.80);
+}
+frame[shape="panel"], frame[shape="box"] { border-radius: 13px; }
+toolbar.header[colorset="window"], .inactive toolbar.header[colorset="window"] { background: none; background-color: var(--clear); border-color: var(--clear); }
+menuitem:disabled:hovered, menuitem:disabled:highlighted { background: none; border: 1px solid var(--clear); color: var(--window-disabled-text-color); }
+popup.combobox { border-radius: 12px; background-color: rgb(247, 241, 230); }
+switch:checked:disabled > indicator, switchdelegate:checked:disabled > indicator { background-image: url("../images/groove.png"); box-shadow: none; }

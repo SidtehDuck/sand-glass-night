@@ -2,6 +2,13 @@
 
 Sand Glass Night, versioned by the major requests that shaped it.
 
+## 1.2.3 - 2026-12-31: end-to-end pass
+- Open and Save dialogs have their frame and title bar again.
+- KCalc and the menu editor show their name in the title bar; the colour picker button in System Settings sits in its circle.
+- Unfocused frames, checked header buttons, disabled menu items and switches, and drop-down lists no longer show Breeze's look through.
+- Uninstall brings back the look from just before the install, and Obsidian's theme. A mistyped file no longer removes a widget.
+- **Needs `./build.sh` and `./install` again.**
+
 ## 1.2.2 - 2026-12-31
 - An unfocused window keeps its glass: System Settings' side bar no longer turns into a dark block (#3).
 

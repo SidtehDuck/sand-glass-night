@@ -115,10 +115,10 @@ index f749d90..48e585a 100644
                      QBitmap mask = QBitmap::fromImage(loadedImage.createAlphaMask());
 diff --git a/src/output/qtwidgets/GlassWindow.h b/src/output/qtwidgets/GlassWindow.h
 new file mode 100644
-index 0000000..8be0433
+index 0000000..8ac0d9d
 --- /dev/null
 +++ b/src/output/qtwidgets/GlassWindow.h
-@@ -0,0 +1,1624 @@
+@@ -0,0 +1,1627 @@
 +// SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only
 +// Sand Glass main windows: one pane of blurred glass (title bar included) with the
 +// central widget on an opaque sand sheet. The current place in a KFilePlacesView
@@ -234,7 +234,7 @@ index 0000000..8be0433
 +            return;
 +        }
 +        if (isDialog(widget) && widget->isWindow() && !widget->layout() && widget->findChild<QWidget *>(QString(), Qt::FindDirectChildrenOnly)
-+            && !widget->property("_sand_glass").toBool()) {
++            && !widget->property("_sand_glass").toBool() && !widget->inherits("KDEPlatformFileDialog")) { // that one only has no layout yet
 +            widget->setProperty("_sand_plain", true); // it places its contents itself, from the very corner: KWin gives it a title bar
 +        }
 +        if (isPane(widget)) {
@@ -1475,6 +1475,9 @@ index 0000000..8be0433
 +        titleInk.setAlpha(active ? 240 : 200);
 +        QString title = window->windowTitle();
 +        title.remove(QStringLiteral("[*]"));
++        if (title.trimmed().isEmpty()) {
++            title = QGuiApplication::applicationDisplayName(); // KCalc and the menu editor set none
++        }
 +        const int side = isDialog(window) ? 48 : 110;
 +        const QRect area(side, 0, window->width() - 2 * side, TitleHeight);
 +        title = p.fontMetrics().elidedText(title, Qt::ElideMiddle, area.width());
