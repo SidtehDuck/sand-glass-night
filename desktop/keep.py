@@ -43,7 +43,7 @@ def put(source, to):
         if kept.exists() or kept.is_symlink():
             kept = to.with_name(f"{to.name}.before-sand-glass-{time.strftime('%Y%m%d-%H%M%S')}")
         to.rename(kept)
-        print(f"Sand Glass: your {to} was changed since, it is kept as {kept.name}")
+        print(f"Sand Glass: your own {to} is kept as {kept.name}")
     to.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy(source, to)
     ours[str(to)] = hashlib.sha256(data).hexdigest()

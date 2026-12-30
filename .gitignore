@@ -28,3 +28,6 @@ __pycache__/
 /bench/.run-*
 /start-choices.png
 /fonts-choices.png
+# tests and checks leave these
+/_work/
+/config/baloofileinformationrc

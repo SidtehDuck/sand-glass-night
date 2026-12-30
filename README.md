@@ -119,10 +119,10 @@ No root is needed except for the login screen: everything lives in `~/.local` an
 
 ## If something goes wrong
 - A login that does not finish, or a Plasma update, makes the next login use plain Breeze by itself. `~/.local/state/sand-glass/status` says why. After an update: `./build.sh && ./install`; it fetches the new Union by itself.
-- Everything back as it was: `kde-look restore before-sand-glass` (saved by the first install).
-- Gone for good: `./uninstall`, then log out and in. It brings the saved look back and removes what `./install` added; files you changed stay.
+- Everything back as it was: `~/.local/bin/kde-look restore before-sand-glass` (saved by the first install).
+- Gone for good: `./uninstall`, then log out and in. It brings the saved look back and removes what `./install` added. That puts whole KDE and app settings files back, so what you changed in them since the install goes too; it is not deleted but moved to `~/backups/looks/_replaced-*`.
 - Files of yours that `./install` replaced lie next to ours as `*.before-sand-glass`; the saved looks are in `~/backups/looks`.
-- Black screen: Ctrl+Alt+F3, log in, `sg-rescue` (or `sg-rescue plain`), `reboot`.
+- Black screen: Ctrl+Alt+F3, log in, `~/.local/bin/sg-rescue` (or `~/.local/bin/sg-rescue plain`), `reboot`.
 
 ## Change it
 - The stone is too speckled or too plain? `SPECKS` in `make_assets.py`, then the scripts below.

@@ -3,6 +3,7 @@
 # Run it once, and again after every Plasma update. The patches are written for 6.8.4; another version may need them adjusted.
 set -euo pipefail
 here=$(dirname "$(readlink -f "$0")"); cd "$here"
+[ $# = 0 ] || { sed -n '2,3s/^# //p' "$0"; [ "$1" = --help ] || [ "$1" = -h ]; exit; }
 for c in cmake git c++ kwin_wayland; do command -v $c >/dev/null || { echo "Missing: $c (see README, What it needs)"; exit 1; }; done
 [ -f /usr/include/vulkan/vulkan.h ] || [ -d kwin-glass/deps ] || { echo "Missing: the Vulkan headers (package vulkan-headers), KWin needs them to build."; exit 1; }
 version=$(kwin_wayland --version 2>/dev/null | awk '{print $2}')

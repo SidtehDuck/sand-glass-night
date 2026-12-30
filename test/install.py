@@ -34,7 +34,7 @@ class Install(unittest.TestCase):
         for p in (".local/lib/sand-glass/plugins/styles/UnionWidgetsStyle.so", ".local/share/icons/SandGlassNight/index.theme", ".local/share/plasma/plasmoids/org.sandglass.menu/metadata.json"): self.assertTrue((HOME / p).exists(), p)
 
     def test_2_tint(self):
-        out = run("./tint", "#b0563c"); self.assertNotIn("was changed since", out, "our own files were taken for the user's")
+        out = run("./tint", "#b0563c"); self.assertNotIn("is kept as", out, "our own files were taken for the user's")
         now = self.look(); self.assertNotIn("[tones]", (ROOT / "style-night/contents/images/glass.ini").read_text()); self.assertIn("[tones]", (HOME / ".local/share/union/styles/sand-glass-night/contents/images/glass.ini").read_text())
         self.assertEqual({n for n in now if n.endswith(".so")} , {n for n in self.fresh if n.endswith(".so")}); self.assertNotEqual(key("kdeglobals", "General", "AccentColor"), "52,156,168"); self.assertEqual(now.keys() - {".local/lib/sand-glass/accent"}, self.fresh.keys())
 

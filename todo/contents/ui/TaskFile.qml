@@ -47,7 +47,7 @@ Item {
     readonly property var every: {
         const out = []; let section = "", last = null
         content.split("\n").forEach((raw, number) => {
-            const line = raw.replace(/\r$/, ""), h = line.match(/^#{2,}\s+(.+)/), t = line.match(/^\s*[-*+] \[([ xX])\] (.+)/)
+            const line = raw.replace(/\r$/, ""), h = line.replace(/^\uFEFF/, "").match(/^#{2,}\s+(.+)/), t = line.match(/^\s*[-*+] \[([ xX])\] (.+)/)
             if (h) section = h[1]
             if (!t) { if (last && /^\s+\S/.test(line)) last.detail = (last.detail + " " + plain(line)).trim(); else last = null; return }
             const done = t[1] !== " ", text = plain(t[2])

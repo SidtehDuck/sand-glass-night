@@ -97,15 +97,25 @@ def edit(path, change):
     if path.exists():
         data = json.loads(path.read_text()); before = dict(data); change(data)
         if data != before: path.write_text(json.dumps(data, indent=2) + "\n")
-def obsidian(d):
-    if d.get("cssTheme") == "Sand Glass Night": d.pop("cssTheme"); d.pop("theme", None)
+def obsidian(path):
+    keep = path.with_name("appearance.before-sand-glass.json")
+    try: before = json.loads(keep.read_text())
+    except (OSError, ValueError): before = {}
+    def change(d):
+        if d.get("cssTheme") != "Sand Glass Night": return
+        for k in ("theme", "cssTheme"):
+            if k in before: d[k] = before[k]
+            else: d.pop(k, None)
+    edit(path, change)
+    keep.unlink(missing_ok=True)
 def claude(d):
     if d.get("theme") == "custom:sand-glass-night":
         before = home / ".claude/themes/.before-sand-glass"
-        d["theme"] = before.read_text() if before.exists() else "dark"
+        if before.exists(): d["theme"] = before.read_text()
+        else: d.pop("theme")
         before.unlink(missing_ok=True)
 vaults = home / ".config/obsidian/obsidian.json"
-for v in (json.loads(vaults.read_text()).get("vaults", {}).values() if vaults.exists() else []): edit(pathlib.Path(v["path"], ".obsidian/appearance.json"), obsidian)
+for v in (json.loads(vaults.read_text()).get("vaults", {}).values() if vaults.exists() else []): obsidian(pathlib.Path(v["path"], ".obsidian/appearance.json"))
 edit(home / ".claude/settings.json", claude)
 for name in ("tray", "trayUnread"):
     now = home / ".config/vesktop/userAssets" / name; before = now.with_name(name + ".before-sand-glass")

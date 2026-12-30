@@ -8,6 +8,7 @@ share=${XDG_DATA_HOME:-$HOME/.local/share}; state=$HOME/.local/state/sand-glass/
 action=${1:-}; list=${2:-}; shift $(($# < 2 ? $# : 2)); all="icons, cursors, colours, konsole, clock, todo, board"
 [ "$action" = install ] || [ "$action" = remove ] || { sed -n '2,3s/^# //p' "$0"; exit 1; }
 [ -n "$list" ] || [ "$action" = install ] || list=$(ls "$state" 2>/dev/null || true)
+while [ $# -gt 0 ]; do case $1 in icons|cursors|colours|colors|konsole|clock|todo|board) list="$list $1"; shift ;; *) break ;; esac; done
 list=${list//,/ }; list=${list//colors/colours}
 [ -n "${list// /}" ] || { echo "Which piece? $all; several with commas."; exit 1; }
 for p in $list; do case $p in icons|cursors|colours|konsole) theme=1;; clock|todo|board) widgets="${widgets:-} $p";; *) echo "There is no piece called $p. There are: $all."; exit 1;; esac; done
@@ -30,7 +31,12 @@ for p in ${widgets:-}; do
   if [ "$action" = install ]; then
     [ -z "${SG_HOME:-}" ] || { echo "$p: needs the desktop that runs, not SG_HOME."; continue; }
     [ -n "$full" ] || { mkdir -p "$state"; touch "$state/$p"; } # with the full theme, ./uninstall takes them anyway
-    rm -rf "$to"; "$here/desktop/$p" "$@" || echo "$p: installed, but not on the desktop. Try: desktop/$p"
+    # the widget there stays aside until the new one is in place: a mistyped file name must not take it away
+    old=; [ ! -d "$to" ] || { old=$state-old-$p; mkdir -p "${old%/*}"; rm -rf "$old"; mv "$to" "$old"; }
+    if "$here/desktop/$p" "$@"; then rm -rf "$old"
+    elif [ -d "$to" ]; then rm -rf "$old"; failed=1; echo "$p: installed, but not on the desktop. Try: desktop/$p"
+    elif [ -n "$old" ]; then mv "$old" "$to"; failed=1; echo "$p: not changed."
+    else rm -f "$state/$p"; failed=1; echo "$p: not installed."; fi
   elif [ -d "$to" ]; then
     "$here/desktop/$p" --remove >/dev/null 2>&1 || true
     rm -rf "$to" "$state/$p"; echo "$p: gone."
@@ -57,3 +63,4 @@ for p in $list; do
   else echo "$p: was not installed on its own."; fi
 done
 rmdir "$state" 2>/dev/null || true
+[ -z "${failed:-}" ]

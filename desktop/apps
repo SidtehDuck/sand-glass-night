@@ -23,7 +23,10 @@ def code(command, folder):
 def vault(path):
     if path.is_dir():
         shutil.copytree(HERE / "obsidian/Sand Glass Night", path / "themes/Sand Glass Night", dirs_exist_ok=True)
-        set_keys(path / "appearance.json", theme="obsidian", cssTheme="Sand Glass Night")
+        now = path / "appearance.json"; keep = path / "appearance.before-sand-glass.json"; text = read(now)
+        if '"Sand Glass Night"' not in text:  # for kde-look restore
+            replace(keep, text or "{}")
+        set_keys(now, theme="obsidian", cssTheme="Sand Glass Night")
 
 def obsidian():
     known = HOME / ".config/obsidian/obsidian.json"
