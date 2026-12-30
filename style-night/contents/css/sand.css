@@ -114,6 +114,8 @@ toolbutton:disabled > indicator { visibility: hidden; }
 toolbutton.with-inline-arrow > indicator { visibility: hidden; }
 scrollareacorner { background: none; }
 /* Glass stays glass when another window is in front. Breeze has stronger rules for that, so these have to be as strong. */
+/* Without this an unfocused window paints its pages solid: a dark block over the side bar. */
+.inactive page, .inactive applicationheader, .inactive applicationheader[colorset="window"] { background: none; background-color: var(--clear); border: none; }
 .inactive toolbar, .inactive toolbar.header, .inactive toolbar.footer, .inactive menubar, .inactive statusbar, .inactive dockwidget, .inactive splitter, .inactive titlebar {
     background: none; background-color: var(--clear); border: 1px solid var(--clear); border-color: var(--clear);
 }

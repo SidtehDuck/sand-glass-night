@@ -2,6 +2,9 @@
 
 Sand Glass Night, versioned by the major requests that shaped it.
 
+## 1.2.2 - 2026-12-31
+- An unfocused window keeps its glass: System Settings' side bar no longer turns into a dark block (#3).
+
 ## 1.2.1 - 2026-12-29
 - The blurred wallpaper on Firefox's new tab takes the colour of `./tint` too; it stayed teal. A tint taken from a picture shows that picture as it is. Restart Firefox to see it.
 
