@@ -115,10 +115,10 @@ index f749d90..48e585a 100644
                      QBitmap mask = QBitmap::fromImage(loadedImage.createAlphaMask());
 diff --git a/src/output/qtwidgets/GlassWindow.h b/src/output/qtwidgets/GlassWindow.h
 new file mode 100644
-index 0000000..8ac0d9d
+index 0000000..cac461e
 --- /dev/null
 +++ b/src/output/qtwidgets/GlassWindow.h
-@@ -0,0 +1,1627 @@
+@@ -0,0 +1,1632 @@
 +// SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only
 +// Sand Glass main windows: one pane of blurred glass (title bar included) with the
 +// central widget on an opaque sand sheet. The current place in a KFilePlacesView
@@ -126,6 +126,7 @@ index 0000000..8ac0d9d
 +#pragma once
 +#include <KWindowEffects>
 +#include <KWindowShadow>
++#include <QStatusBar>
 +#include <QAbstractScrollArea>
 +#include <QAbstractSlider>
 +#include <QApplication>
@@ -1293,6 +1294,10 @@ index 0000000..8ac0d9d
 +                    rect = QRectF(child->mapTo(window, QPoint(0, 0)), child->size());
 +                }
 +            }
++        }
++        // A status bar lies on the sheet too, or its text straddles the edge (KCalc).
++        if (const auto *status = main->findChild<QStatusBar *>(QString(), Qt::FindDirectChildrenOnly); status && status->isVisible()) {
++            rect.setBottom(status->geometry().bottom() + 1);
 +        }
 +        // Menus that sit right on the content keep their space.
 +        const auto *menu = main->menuWidget();
