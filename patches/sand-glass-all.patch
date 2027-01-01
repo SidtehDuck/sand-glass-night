@@ -115,10 +115,10 @@ index f749d90..48e585a 100644
                      QBitmap mask = QBitmap::fromImage(loadedImage.createAlphaMask());
 diff --git a/src/output/qtwidgets/GlassWindow.h b/src/output/qtwidgets/GlassWindow.h
 new file mode 100644
-index 0000000..6ffcf6e
+index 0000000..dac9603
 --- /dev/null
 +++ b/src/output/qtwidgets/GlassWindow.h
-@@ -0,0 +1,1665 @@
+@@ -0,0 +1,1668 @@
 +// SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only
 +// Sand Glass main windows: one pane of blurred glass (title bar included) with the
 +// central widget on an opaque sand sheet. The current place in a KFilePlacesView
@@ -152,6 +152,7 @@ index 0000000..6ffcf6e
 +#include <dlfcn.h>
 +#include <QTimer>
 +#include <QTabBar>
++#include <QSplitter>
 +#include <QTabWidget>
 +#include <QElapsedTimer>
 +#include <QHash>
@@ -249,6 +250,8 @@ index 0000000..6ffcf6e
 +            widget->parentWidget()->layout()->setSpacing(Side);
 +        } else if (auto *bar = qobject_cast<QToolBar *>(widget)) {
 +            bar->setContentsMargins(0, 0, 0, Rim + 6);
++        } else if (qobject_cast<QSplitter *>(widget) && qobject_cast<QToolBar *>(widget->parentWidget())) {
++            widget->setContentsMargins(9, 0, 0, 0); // Dolphin's address bar: as far from the buttons before it as from those behind it
 +        } else if (widget->inherits("DolphinStatusBar")) {
 +            QPalette palette = widget->palette(); // see statusPill()
 +            palette.setColor(QPalette::Window, QColor(0, 0, 0, 0));
