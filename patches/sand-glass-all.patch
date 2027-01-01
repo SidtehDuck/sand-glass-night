@@ -115,10 +115,10 @@ index f749d90..48e585a 100644
                      QBitmap mask = QBitmap::fromImage(loadedImage.createAlphaMask());
 diff --git a/src/output/qtwidgets/GlassWindow.h b/src/output/qtwidgets/GlassWindow.h
 new file mode 100644
-index 0000000..cac461e
+index 0000000..6ffcf6e
 --- /dev/null
 +++ b/src/output/qtwidgets/GlassWindow.h
-@@ -0,0 +1,1632 @@
+@@ -0,0 +1,1665 @@
 +// SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only
 +// Sand Glass main windows: one pane of blurred glass (title bar included) with the
 +// central widget on an opaque sand sheet. The current place in a KFilePlacesView
@@ -857,6 +857,19 @@ index 0000000..cac461e
 +        return window->inherits("Konsole::MainWindow");
 +    }
 +
++    // A terminal in a panel of its own, as in Dolphin (F4): the smoked sheet it lies on, empty if there is none.
++    static QRectF terminalPanel(const QWidget *window)
++    {
++        const auto docks = window->findChildren<QDockWidget *>(QString(), Qt::FindDirectChildrenOnly);
++        for (const auto *dock : docks) {
++            if (dock->isVisible() && !dock->isFloating() && dock->objectName() == QLatin1StringView("terminalDock")) {
++                const double rim = bare(window) ? SheetRadius : Rim;
++                return QRectF(dock->geometry()).adjusted(-rim, 0, rim, rim);
++            }
++        }
++        return {};
++    }
++
 +    // Neighbouring tool buttons share one quiet piece of glass, the same shape as the address bar.
 +    static QList<QRectF> toolGroups(const QWidget *window)
 +    {
@@ -1334,7 +1347,7 @@ index 0000000..cac461e
 +        QByteArray state;
 +        QDataStream out(&state, QIODevice::WriteOnly);
 +        out << window->size() << window->devicePixelRatioF() << filled(window) << bare(window) << window->isActiveWindow() << window->windowTitle() << window->font() << m_hovered
-+            << sheetRect(window) << tabRect(window);
++            << sheetRect(window) << tabRect(window) << terminalPanel(window);
 +        if (const auto *bar = sheetTabs(window)) {
 +            out << bar->mapTo(window, bar->tabRect(bar->currentIndex()).topLeft()) << bar->tabRect(bar->currentIndex()).size();
 +        }
@@ -1428,20 +1441,17 @@ index 0000000..cac461e
 +        }
 +        const QPainterPath path = outline(window, sheet, tabRect(window));
 +        sheetPath = path;
-+        p.setBrush(Qt::NoBrush);
-+        for (int i = 11; i > 0; --i) { // the sheet lies on the glass and shades it, softly
-+            p.setPen(QPen(m_skin.shade, i * i * 0.36 + 2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-+            p.drawPath(path.translated(0, 2));
++        if (const QRectF panel = terminalPanel(window); !panel.isEmpty()) {
++            QPainterPath smoke;
++            smoke.addRoundedRect(panel, SheetRadius, SheetRadius);
++            paintShade(p, smoke);
++            paintShade(p, path);
++            paintSmoke(p, smoke); // last, or the sheet's shade falls on it
++        } else {
++            paintShade(p, path);
 +        }
-+        if (isTerminal(window)) { // smoked glass; the terminal fills itself with the same colour
-+            p.setCompositionMode(QPainter::CompositionMode_Source);
-+            p.setPen(Qt::NoPen);
-+            p.setBrush(m_skin.terminal);
-+            p.drawPath(path);
-+            p.setCompositionMode(QPainter::CompositionMode_SourceOver);
-+            p.setBrush(Qt::NoBrush);
-+            p.setPen(QPen(m_skin.sheetEdge, 1.2));
-+            p.drawPath(path);
++        if (isTerminal(window)) {
++            paintSmoke(p, path);
 +            return;
 +        }
 +        QLinearGradient sand(sheet.topLeft(), sheet.bottomLeft());
@@ -1468,6 +1478,29 @@ index 0000000..cac461e
 +        if (const QRectF tab = tabRect(window); !tab.isNull()) {
 +            lamp(&p, QPointF(tab.left() + 12, tab.center().y()));
 +        }
++    }
++
++    // The sheet lies on the glass and shades it, softly.
++    void paintShade(QPainter &p, const QPainterPath &path) const
++    {
++        p.setBrush(Qt::NoBrush);
++        for (int i = 11; i > 0; --i) {
++            p.setPen(QPen(m_skin.shade, i * i * 0.36 + 2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
++            p.drawPath(path.translated(0, 2));
++        }
++    }
++
++    // Smoked glass under a terminal, which fills itself with the same colour.
++    void paintSmoke(QPainter &p, const QPainterPath &path) const
++    {
++        p.setCompositionMode(QPainter::CompositionMode_Source);
++        p.setPen(Qt::NoPen);
++        p.setBrush(m_skin.terminal);
++        p.drawPath(path);
++        p.setCompositionMode(QPainter::CompositionMode_SourceOver);
++        p.setBrush(Qt::NoBrush);
++        p.setPen(QPen(m_skin.sheetEdge, 1.2));
++        p.drawPath(path);
 +    }
 +
 +    void paintTitle(QWidget *window, QPainter &p) const
@@ -1861,16 +1894,17 @@ index 2fc4f97..070a878 100644
          if (m_flags.testFlag(AbstractElementFlag::DrawMnemonics)) {
              textFlags |= Qt::TextHideMnemonic;
 diff --git a/src/output/qtwidgets/elements/ButtonElement.cpp b/src/output/qtwidgets/elements/ButtonElement.cpp
-index 533636a..e732329 100644
+index 533636a..77670b1 100644
 --- a/src/output/qtwidgets/elements/ButtonElement.cpp
 +++ b/src/output/qtwidgets/elements/ButtonElement.cpp
-@@ -124,8 +124,7 @@ Union::Element::States ButtonElement::elementStates() const
+@@ -124,8 +124,8 @@ Union::Element::States ButtonElement::elementStates() const
  {
      auto states = AbstractElement::elementStates();
      if (m_buttonOption) {
 -        if (m_buttonOption->features.testFlag(QStyleOptionButton::ButtonFeature::DefaultButton)
 -            || m_buttonOption->features.testFlag(QStyleOptionButton::ButtonFeature::AutoDefaultButton)) {
-+        if (m_buttonOption->features.testFlag(QStyleOptionButton::ButtonFeature::DefaultButton)) {
++        // Qt makes a dialog's first button the default one, even a folder picker (Dolphin's settings): only a labelled one is an answer.
++        if (m_buttonOption->features.testFlag(QStyleOptionButton::ButtonFeature::DefaultButton) && !m_buttonOption->text.isEmpty()) {
              states.setFlag(Union::Element::State::Highlighted, true);
          }
      }
