@@ -79,7 +79,7 @@ html, body { font-family: Instrument Sans, "gg sans", sans-serif; }
     radial-gradient(circle at 11px 11px, #000 10.5px, transparent 11px) 0 14px / 11px 11px no-repeat, radial-gradient(circle at 11px 0, #000 10.5px, transparent 11px) 0 calc(100% - 14px) / 11px 11px no-repeat,
     var(--tab) 0 50% / 11.5px calc(100% - 49px) no-repeat, var(--tab) 100% 50% / calc(100% - 11px) calc(100% - 28px) no-repeat;
 }
-[class*="sidebarList_"] li :is([class*="modeSelected_"], [class*="interactiveSelected_"]) > * { position: relative; z-index: 1; }
+[class*="sidebarList_"] li :is([class*="modeSelected_"], [class*="interactiveSelected_"]) > :not([class*="unread"]) { position: relative; z-index: 1; } /* the unread dot keeps its own place */
 
 /* The user's corner: one pebble with quiet buttons */
 [class*="panels_"] { background: linear-gradient(rgba(58, 82, 79, .62), rgba(30, 47, 46, .72)) !important; border: 1px solid rgba(191, 238, 230, .14) !important; border-radius: 14px !important; box-shadow: 0 4px 10px rgba(0, 0, 0, .28) !important; overflow: hidden; }
